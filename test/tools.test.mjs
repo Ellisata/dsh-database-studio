@@ -1,0 +1,171 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import http from 'node:http'
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { readEntityRows } from './sqlite-inspect.mjs'
+
+function listen(handler) {
+  return new Promise((resolve) => {
+    const server = http.createServer(handler)
+    server.listen(0, '127.0.0.1', () => resolve({ server, url: `http://127.0.0.1:${server.address().port}` }))
+  })
+}
+
+const td = await listen(async (req, res) => {
+  const chunks = []
+  for await (const chunk of req) chunks.push(chunk)
+  const sql = Buffer.concat(chunks).toString('utf8')
+  res.setHeader('Content-Type', 'application/json')
+  if (req.headers.authorization !== `Basic ${Buffer.from('root:td-secret').toString('base64')}`) {
+    res.writeHead(401)
+    res.end(JSON.stringify({ code: 0x0357, desc: 'Authentication failure' }))
+    return
+  }
+  if (sql.startsWith('DESCRIBE')) {
+    res.end(JSON.stringify({
+      code: 0, rows: 2,
+      column_meta: [['field', 'VARCHAR', 64], ['type', 'VARCHAR', 32], ['length', 'INT', 4], ['note', 'VARCHAR', 32]],
+      data: [['ts', 'TIMESTAMP', 8, ''], ['voltage', 'FLOAT', 4, '']],
+    }))
+  } else if (sql.includes('SELECT 1 AS ok')) {
+    res.end(JSON.stringify({ code: 0, rows: 1, column_meta: [['ok', 'INT', 4]], data: [[1]] }))
+  } else if (sql.includes('FROM meters')) {
+    res.end(JSON.stringify({
+      code: 0, rows: 2,
+      column_meta: [['ts', 'TIMESTAMP', 8], ['voltage', 'FLOAT', 4]],
+      data: [['2026-01-01T00:00:00.000Z', 220.5], ['2026-01-01T01:00:00.000Z', 221.25]],
+    }))
+  } else {
+    res.end(JSON.stringify({ code: 0, rows: 0, column_meta: [], data: [] }))
+  }
+})
+
+const tmp = await mkdtemp(path.join(tmpdir(), 'database-studio-tools-test-'))
+const oldHome = process.env.DSH_HOME
+process.env.DSH_HOME = tmp
+const storeDir = path.join(tmp, 'dsh-database-studio')
+await mkdir(storeDir, { recursive: true })
+const now = new Date().toISOString()
+const connection = {
+  id: 'conn-test', name: '测试电表', kind: 'tdengine', url: td.url, database: 'demo', superTable: 'meters',
+  username: 'root', createdAt: now, updatedAt: now,
+}
+await writeFile(path.join(storeDir, 'store.json'), JSON.stringify({
+  version: 1, connections: [connection], reports: [], dashboards: [],
+}), 'utf8')
+
+const records = new Map([['dsh-database-studio/conn-test', { kind: 'grant', payload: { password: 'td-secret', token: '' } }]])
+const credentials = {
+  async readRecord(key) { return records.get(key) },
+  async modifyRecord(key, mutate) {
+    const next = await mutate(records.get(key))
+    if (next !== undefined) records.set(key, next)
+    return next
+  },
+  async deleteRecord(key) { records.delete(key) },
+}
+
+const { apply } = await import('../index.js')
+const tools = new Map()
+const channels = new Map()
+const context = {
+  effect(fn) { const cleanup = fn(); return cleanup || (() => {}) },
+  credentials,
+  tools: { register(tool) { tools.set(tool.name, tool); return () => tools.delete(tool.name) } },
+  connection: {
+    rpc: {
+      handle(channel, handler) {
+        channels.set(channel, handler)
+        return async () => { channels.delete(channel) }
+      },
+    },
+  },
+}
+apply(context)
+
+test('host plugin registers the Connection RPC channel and all agent tools', async () => {
+  const handler = channels.get('/dsh-database-studio')
+  assert.equal(typeof handler, 'function')
+  const state = await handler('rpc', { action: 'state', payload: {} }, new AbortController().signal)
+  assert.equal(state.ok, true)
+  assert.equal(state.value.connections.length, 1)
+  const missing = await handler('unknown', {}, new AbortController().signal)
+  assert.equal(missing.ok, false)
+  assert.equal(missing.error.code, 'not-found')
+  assert.deepEqual([...tools.keys()].sort(), [
+    'db_describe', 'db_list_connections', 'db_query', 'db_save_report',
+  ])
+  for (const tool of tools.values()) {
+    assert.equal(tool.parameters.type, 'object')
+    assert.equal(typeof tool.output.render, 'function')
+    assert.equal(typeof tool.execute, 'function')
+    assert.ok(tool.description.length > 20)
+  }
+  const saveReport = tools.get('db_save_report')
+  for (const chartType of [
+    'combo', 'stackedBar', 'stackedArea', 'gauge', 'scatter', 'heatmap', 'histogram', 'alarmList', 'stateTimeline',
+    'dualCombo', 'tank', 'pie', 'donut', 'sparkline',
+  ]) {
+    assert.ok(saveReport.parameters.properties.chartType.enum.includes(chartType))
+  }
+  assert.equal(saveReport.parameters.properties.gaugeMin.type, 'number')
+  assert.equal(saveReport.parameters.properties.unit.type, 'string')
+  assert.equal(saveReport.parameters.properties.seriesField.type, 'string')
+  assert.equal(saveReport.parameters.properties.severityField.type, 'string')
+  assert.equal(saveReport.parameters.properties.messageField.type, 'string')
+  assert.equal(saveReport.parameters.properties.stateField.type, 'string')
+  assert.equal(saveReport.parameters.properties.histogramBins.type, 'integer')
+  assert.equal(saveReport.parameters.properties.histogramBins.minimum, 3)
+  assert.equal(saveReport.parameters.properties.histogramBins.maximum, 40)
+  assert.match(saveReport.description, /dualCombo/)
+  assert.match(saveReport.description, /tank、pie、donut、sparkline/)
+})
+
+test('agent tools list connections, describe, query, and save a report through one host service', async () => {
+  const exec = { signal: new AbortController().signal }
+  const listed = await tools.get('db_list_connections').execute({}, exec)
+  assert.equal(listed.connections.length, 1)
+  assert.equal(listed.connections[0].id, 'conn-test')
+  assert.equal(listed.connections[0].superTable, 'meters')
+  assert.equal(JSON.stringify(listed).includes('td-secret'), false)
+
+  const described = await tools.get('db_describe').execute({ connectionId: 'conn-test' }, exec)
+  assert.deepEqual(described.columns.map((column) => column.name), ['ts', 'voltage'])
+
+  const result = await tools.get('db_query').execute({
+    connectionId: 'conn-test', sql: 'SELECT ts, voltage FROM meters ORDER BY ts LIMIT 10', maxRows: 1,
+  }, exec)
+  assert.equal(result.rowCount, 1)
+  assert.equal(result.columns[1].name, 'voltage')
+  assert.equal(result.truncated, true)
+  await assert.rejects(() => tools.get('db_query').execute({
+    connectionId: 'conn-test', sql: 'DELETE FROM meters',
+  }, exec), /只读/)
+  await assert.rejects(() => tools.get('db_query').execute({
+    connectionId: 'conn-test', sql: 'SELECT * FROM other',
+  }, exec), /超级表/)
+
+  const saved = await tools.get('db_save_report').execute({
+    connectionId: 'conn-test', name: '电压趋势', sql: 'SELECT ts, voltage FROM meters ORDER BY ts LIMIT 10',
+    chartType: 'line', xField: 'ts', yFields: ['voltage'],
+  }, exec)
+  assert.equal(saved.name, '电压趋势')
+  const storedReports = readEntityRows(path.join(storeDir, 'store.sqlite'), 'reports')
+  assert.equal(storedReports.length, 1)
+  assert.equal(storedReports[0].id, saved.id)
+  const storedConnections = readEntityRows(path.join(storeDir, 'store.sqlite'), 'connections')
+  assert.equal(JSON.stringify([...storedConnections, ...storedReports]).includes('td-secret'), false)
+
+  const rendered = tools.get('db_query').output.render({}, result)
+  assert.equal(rendered[0].type, 'text')
+  assert.match(rendered[0].text, /"rowCount": 1/)
+})
+
+test('cleanup tools test', async () => {
+  await new Promise((resolve) => td.server.close(resolve))
+  await rm(tmp, { recursive: true, force: true })
+  if (oldHome === undefined) delete process.env.DSH_HOME
+  else process.env.DSH_HOME = oldHome
+})

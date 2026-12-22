@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # client.js is a committed build artifact; fail if src/client changed
+      # without the bundle being rebuilt and committed.
+      - name: Verify committed client bundle is up to date
+        run: |
+          npm run build
+          git diff --exit-code -- client.js
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # Trusted Publishing (OIDC) exchanges the GitHub ID token for publish
+      # rights granted to this repo and workflow on npmjs.com; no NPM_TOKEN
+      # secret is involved. npm CLI >= 11.5.1 is required.
+      - name: Upgrade npm CLI for trusted publishing
+        run: npm install -g npm@latest
+      - name: Verify tag matches package version
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "v${VERSION}" != "${GITHUB_REF_NAME}" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match package.json version ${VERSION}"
+            exit 1
+          fi
+      - name: Pack release artifacts
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          npm pack
+          mkdir -p staging
+          tar -xzf "dsh-database-studio-${VERSION}.tgz" -C staging
+          mv staging/package "staging/dsh-database-studio-${VERSION}"
+          # Bundle production dependencies so the zip can be installed offline;
+          # npm pack never includes node_modules.
+          cp package-lock.json "staging/dsh-database-studio-${VERSION}/package-lock.json"
+          (cd "staging/dsh-database-studio-${VERSION}" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund)
+          rm "staging/dsh-database-studio-${VERSION}/package-lock.json"
+          (cd staging && zip -r "../dsh-database-studio-${VERSION}.zip" "dsh-database-studio-${VERSION}")
+          ls -la ./*.tgz ./*.zip
+      - name: Publish to npm
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if npm view "dsh-database-studio@${VERSION}" version >/dev/null 2>&1; then
+            echo "dsh-database-studio@${VERSION} is already published; skipping"
+          else
+            npm publish --access public
+          fi
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dsh-database-studio-*.tgz
+            dsh-database-studio-*.zip

@@ -1,0 +1,650 @@
+/**
+ * Report list and editor view. Draft construction, save-payload validation and
+ * usage counting live in report-logic.js; the chart-type glyphs in
+ * report-glyph.js. This module owns state, preview requests and rendering.
+ */
+
+import { RPC_ACTIONS } from '../../shared/rpc-actions.js'
+import { React, h, useState, useEffect, useRef, useMemo } from './runtime.js'
+import { T, cx, errorMessage } from './utils.js'
+import { callApi } from './api.js'
+import { confirmDialog } from './host-adapter.js'
+import { isNumericColumn, resolveFields, resolveScatterFields, resolveHeatmapFields, resolveHistogramField, resolveAlarmFields, resolveStateFields, resolvePieFields } from './chart-model.js'
+import { Icon, Spinner, Banner, EmptyState, Field, Segmented } from './ui.js'
+import { DataView } from './charts.js'
+import { useLeaveGuard } from './use-leave-guard.js'
+import {
+  chartTypeLabel,
+  newReportDraft,
+  reportDraftFrom,
+  reportSavePayload,
+  reportUsageFor,
+  toggleYFieldSelection,
+} from './report-logic.js'
+import { ReportTypeGlyph } from './report-glyph.js'
+import { CHART_TYPES as REPORT_CHART_TYPES } from '../../shared/chart-types.js'
+
+export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab }) {
+  const connections = data.connections
+  const reports = data.reports
+  const dashboards = data.dashboards
+  const connectionById = useMemo(() => new Map(connections.map((connection) => [connection.id, connection])), [connections])
+  const [editor, setEditor] = useState(null)
+  const baselineRef = useRef('')
+  const previewSeqRef = useRef(0)
+  const previewAbortRef = useRef(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewResult, setPreviewResult] = useState(null)
+  const [previewError, setPreviewError] = useState('')
+  const [previewSql, setPreviewSql] = useState('')
+  const [previewConnectionId, setPreviewConnectionId] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [listError, setListError] = useState('')
+  const [flash, setFlash] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const dirty = editor !== null && JSON.stringify(editor) !== baselineRef.current
+
+  useLeaveGuard(setLeaveGuard, dirty, T(t, 'reports.unsavedConfirm'))
+  useEffect(() => {
+    if (!flash) return undefined
+    const timer = setTimeout(() => setFlash(''), 6000)
+    return () => clearTimeout(timer)
+  }, [flash])
+  useEffect(() => () => {
+    if (previewAbortRef.current) previewAbortRef.current.abort()
+  }, [])
+
+  const resetPreview = () => {
+    if (previewAbortRef.current) {
+      previewAbortRef.current.abort()
+      previewAbortRef.current = null
+    }
+    previewSeqRef.current += 1
+    setPreviewLoading(false)
+    setPreviewResult(null)
+    setPreviewError('')
+    setPreviewSql('')
+    setPreviewConnectionId('')
+  }
+  const openEditor = (draft) => {
+    baselineRef.current = JSON.stringify(draft)
+    setEditor(draft)
+    resetPreview()
+    setError('')
+    setListError('')
+    setFlash('')
+  }
+  const openNew = () => {
+    if (connections.length === 0) {
+      setListError(T(t, 'reports.emptyNoConn'))
+      return
+    }
+    openEditor(newReportDraft(connections))
+  }
+  const openEdit = (report) => {
+    openEditor(reportDraftFrom(report))
+  }
+  const closeEditor = () => {
+    if (dirty && !confirmDialog(T(t, 'reports.unsavedConfirm'))) return
+    setEditor(null)
+    resetPreview()
+    setError('')
+  }
+  const updateEditor = (patch) => {
+    if (Object.prototype.hasOwnProperty.call(patch, 'sql') && previewAbortRef.current) {
+      previewAbortRef.current.abort()
+      previewAbortRef.current = null
+      previewSeqRef.current += 1
+      setPreviewLoading(false)
+    }
+    setEditor((previous) => (previous ? { ...previous, ...patch } : previous))
+    setError('')
+  }
+  const changeConnection = (connectionId) => {
+    resetPreview()
+    setEditor((previous) => (previous ? { ...previous, connectionId, xField: '', yFields: [] } : previous))
+    setError('')
+  }
+  const runPreview = async () => {
+    setError('')
+    if (!editor.connectionId) { setError(T(t, 'reports.validation.connection')); return }
+    if (!editor.sql.trim()) { setError(T(t, 'reports.validation.sql')); return }
+    if (previewAbortRef.current) previewAbortRef.current.abort()
+    const controller = new AbortController()
+    previewAbortRef.current = controller
+    const seq = ++previewSeqRef.current
+    setPreviewLoading(true)
+    setPreviewError('')
+    try {
+      const result = await callApi(
+        RPC_ACTIONS.REPORTS_PREVIEW,
+        { connectionId: editor.connectionId, sql: editor.sql },
+        { signal: controller.signal },
+      )
+      if (seq !== previewSeqRef.current || controller.signal.aborted) return
+      setPreviewResult(result)
+      setPreviewSql(editor.sql)
+      setPreviewConnectionId(editor.connectionId)
+    } catch (err) {
+      if (seq !== previewSeqRef.current || controller.signal.aborted) return
+      setPreviewResult(null)
+      setPreviewError(errorMessage(err))
+      setPreviewSql(editor.sql)
+      setPreviewConnectionId(editor.connectionId)
+    } finally {
+      if (seq === previewSeqRef.current) {
+        if (previewAbortRef.current === controller) previewAbortRef.current = null
+        setPreviewLoading(false)
+      }
+    }
+  }
+  const saveReport = async (event) => {
+    if (event && event.preventDefault) event.preventDefault()
+    if (!editor) return
+    const validation = reportSavePayload(editor, t)
+    if (validation.error) {
+      setError(validation.error)
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const saved = await callApi(RPC_ACTIONS.REPORTS_SAVE, validation.payload)
+      setEditor(null)
+      resetPreview()
+      setFlash(T(t, 'reports.savedMessage', { name: saved.name }))
+      await onRefresh().catch(() => {})
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+  const removeReport = async (id) => {
+    setListError('')
+    try {
+      const removed = await callApi(RPC_ACTIONS.REPORTS_DELETE, { id })
+      setConfirmDeleteId(null)
+      setFlash(T(t, removed && removed.removedWidgets > 0 ? 'reports.deletedWithWidgets' : 'reports.deletedMessage',
+        { count: removed ? removed.removedWidgets : 0 }))
+      await onRefresh().catch(() => {})
+    } catch (err) {
+      setConfirmDeleteId(null)
+      setListError(errorMessage(err))
+    }
+  }
+  const refreshList = async () => {
+    setRefreshing(true)
+    setListError('')
+    try { await onRefresh() } catch (err) { setListError(errorMessage(err)) } finally { setRefreshing(false) }
+  }
+
+  if (editor) {
+    const selectedConnection = connectionById.get(editor.connectionId)
+    const connectionKind = selectedConnection ? selectedConnection.kind : 'tdengine'
+    const columns = previewResult ? previewResult.columns : []
+    const rows = previewResult ? previewResult.rows : []
+    const colNames = columns.map((column) => column.name)
+    const scatterFields = editor.chartType === 'scatter'
+      ? resolveScatterFields(columns, rows, editor.xField, editor.yFields)
+      : null
+    const baseResolved = resolveFields(columns, rows, editor.xField, editor.yFields)
+    const resolved = scatterFields
+      ? { ...baseResolved, xIndex: scatterFields.xIndex, yIndices: scatterFields.yIndices, yNames: scatterFields.yNames }
+      : baseResolved
+    const effectiveYNames = resolved.yNames
+    const autoXName = resolved.xIndex >= 0 ? colNames[resolved.xIndex] : ''
+    const selectedX = colNames.includes(editor.xField) ? editor.xField : ''
+    const numericCandidates = columns
+      .map((column, index) => ({ column, index }))
+      .filter(({ column, index }) => isNumericColumn(column, rows, index) || effectiveYNames.includes(column.name))
+    const yCandidates = numericCandidates.filter(({ index }) => index !== resolved.xIndex)
+    const heatmapFields = editor.chartType === 'heatmap'
+      ? resolveHeatmapFields(columns, rows, editor.xField, editor.yFields, editor.seriesField)
+      : null
+    const histogramValueIndex = editor.chartType === 'histogram'
+      ? resolveHistogramField(columns, rows, editor.yFields)
+      : -1
+    const alarmFields = editor.chartType === 'alarmList'
+      ? resolveAlarmFields(columns, rows, editor.xField, editor.severityField, editor.messageField)
+      : null
+    const stateFields = editor.chartType === 'stateTimeline'
+      ? resolveStateFields(columns, rows, editor.xField, editor.stateField)
+      : null
+    const pieFields = editor.chartType === 'pie' || editor.chartType === 'donut'
+      ? resolvePieFields(columns, rows, editor.xField, editor.yFields)
+      : null
+    const pieAutoXName = pieFields && pieFields.xIndex >= 0 ? colNames[pieFields.xIndex] : ''
+    const singleValueName = editor.chartType === 'heatmap'
+      ? (heatmapFields.valueIndex >= 0 ? colNames[heatmapFields.valueIndex] : '')
+      : editor.chartType === 'histogram'
+        ? (histogramValueIndex >= 0 ? colNames[histogramValueIndex] : '')
+        : pieFields
+          ? (pieFields.valueIndex >= 0 ? colNames[pieFields.valueIndex] : '')
+          : (resolved.yIndices.length > 0 ? colNames[resolved.yIndices[0]] : '')
+    const singleValueKey = editor.chartType === 'gauge'
+      ? 'reports.field.gaugeValue'
+      : editor.chartType === 'tank'
+        ? 'reports.field.tankValue'
+        : editor.chartType === 'sparkline'
+          ? 'reports.field.sparkValue'
+          : editor.chartType === 'histogram'
+            ? 'reports.field.histogramValue'
+            : editor.chartType === 'heatmap'
+              ? 'reports.field.heatmapValue'
+              : 'reports.field.statValue'
+    const yHelpText = editor.chartType === 'combo'
+      ? `${T(t, 'reports.field.yHelp')} ${T(t, 'reports.field.comboHelp')}`
+      : editor.chartType === 'dualCombo'
+        ? `${T(t, 'reports.field.yHelp')} ${T(t, 'reports.field.dualComboHelp')}`
+      : editor.chartType === 'scatter'
+        ? T(t, 'reports.field.scatterHelp')
+        : T(t, 'reports.field.yHelp')
+    const selectedSingleValue = colNames.includes(editor.yFields[0]) ? editor.yFields[0] : ''
+    const numericNames = numericCandidates.map(({ column }) => column.name)
+    const yOptionNames = yCandidates.map(({ column }) => column.name)
+    const columnSelect = ({ id, value, onChange, autoName, names = colNames }) => h('select', {
+      id, className: 'ts-input ts-select', value, onChange,
+    },
+    h('option', { value: '' }, T(t, 'reports.field.auto') + (autoName ? ` · ${autoName}` : '')),
+    names.map((name) => h('option', { key: name, value: name }, name)))
+    const stale = previewResult !== null && (previewSql !== editor.sql || previewConnectionId !== editor.connectionId)
+    const toggleY = (name) => {
+      const next = toggleYFieldSelection(editor.yFields, colNames, effectiveYNames, name)
+      if (next) updateEditor({ yFields: next })
+    }
+
+    return h('section', { className: 'tsSection' },
+      h('div', { className: 'tsSectionHead' },
+        h('div', null,
+          h('button', { type: 'button', className: 'ts-backBtn', onClick: closeEditor }, h(Icon, { name: 'back', size: 15 }), T(t, 'reports.back')),
+          h('h2', { className: 'tsSectionTitle' }, T(t, editor.id ? 'reports.editTitle' : 'reports.newTitle')),
+        ),
+      ),
+      error ? h(Banner, { variant: 'error', onClose: () => setError(''), closeLabel: T(t, 'common.close') }, error) : null,
+      h('div', { className: 'tsEditorLayout' },
+        h('form', { className: 'tsFormCard tsReportForm', onSubmit: saveReport, noValidate: true },
+          h('div', { className: 'tsFormGrid' },
+            h('div', { className: 'ts-span2' },
+              h(Field, { label: T(t, 'reports.field.name') + ' *', htmlFor: 'ts-report-name' },
+                h('input', {
+                  id: 'ts-report-name', className: 'ts-input', type: 'text', value: editor.name, maxLength: 100,
+                  placeholder: T(t, 'reports.field.namePlaceholder'), autoFocus: true,
+                  onChange: (event) => updateEditor({ name: event.target.value }),
+                }))),
+            h('div', { className: 'ts-span2' },
+              h(Field, { label: T(t, 'reports.field.description'), htmlFor: 'ts-report-desc' },
+                h('input', {
+                  id: 'ts-report-desc', className: 'ts-input', type: 'text', value: editor.description, maxLength: 500,
+                  placeholder: T(t, 'reports.field.descriptionPlaceholder'),
+                  onChange: (event) => updateEditor({ description: event.target.value }),
+                }))),
+            h('div', { className: 'ts-span2' },
+              h(Field, { label: T(t, 'reports.field.connection') + ' *', htmlFor: 'ts-report-connection' },
+                h('select', {
+                  id: 'ts-report-connection', className: 'ts-input ts-select', value: editor.connectionId,
+                  onChange: (event) => changeConnection(event.target.value),
+                },
+                h('option', { value: '' }, T(t, 'reports.field.connectionPlaceholder')),
+                connections.map((connection) => h('option', { key: connection.id, value: connection.id },
+                  `${connection.name} · ${T(t, connection.kind === 'tdengine' ? 'conn.kind.tdengine' : 'conn.kind.influxdb3')} · ${connection.database}`))))),
+            h('div', { className: 'ts-span2' },
+              h('div', { className: 'ts-label' }, T(t, 'reports.field.chartType')),
+              h(Segmented, {
+                label: T(t, 'reports.field.chartType'),
+                value: editor.chartType,
+                options: REPORT_CHART_TYPES.map((type) => ({ value: type, label: T(t, `chart.${type}`) })),
+                onChange: (chartType) => updateEditor({ chartType }),
+              })),
+            editor.chartType === 'gauge' || editor.chartType === 'tank' ? h('div', { className: 'ts-span2 ts-gaugeConfig' },
+              h('div', { className: 'ts-label' }, T(t, 'reports.field.gaugeRange')),
+              h('div', { className: 'ts-fieldGrid ts-gaugeFields' },
+                h(Field, { label: T(t, 'reports.field.gaugeMin'), htmlFor: 'ts-gauge-min' },
+                  h('input', {
+                    id: 'ts-gauge-min', className: 'ts-input', type: 'number', step: 'any', value: editor.gaugeMin,
+                    onChange: (event) => updateEditor({ gaugeMin: event.target.value }),
+                  })),
+                h(Field, { label: T(t, 'reports.field.gaugeMax'), htmlFor: 'ts-gauge-max' },
+                  h('input', {
+                    id: 'ts-gauge-max', className: 'ts-input', type: 'number', step: 'any', value: editor.gaugeMax,
+                    onChange: (event) => updateEditor({ gaugeMax: event.target.value }),
+                  })),
+                h(Field, { label: T(t, 'reports.field.gaugeWarn'), htmlFor: 'ts-gauge-warn' },
+                  h('input', {
+                    id: 'ts-gauge-warn', className: 'ts-input', type: 'number', step: 'any', value: editor.gaugeWarn,
+                    placeholder: '—',
+                    onChange: (event) => updateEditor({ gaugeWarn: event.target.value }),
+                  })),
+                h(Field, { label: T(t, 'reports.field.gaugeDanger'), htmlFor: 'ts-gauge-danger' },
+                  h('input', {
+                    id: 'ts-gauge-danger', className: 'ts-input', type: 'number', step: 'any', value: editor.gaugeDanger,
+                    placeholder: '—',
+                    onChange: (event) => updateEditor({ gaugeDanger: event.target.value }),
+                  })),
+                h(Field, { label: T(t, 'reports.field.gaugeUnit'), htmlFor: 'ts-gauge-unit' },
+                  h('input', {
+                    id: 'ts-gauge-unit', className: 'ts-input', type: 'text', value: editor.unit, maxLength: 20,
+                    placeholder: '°C / MPa / kWh',
+                    onChange: (event) => updateEditor({ unit: event.target.value }),
+                  })),
+              ),
+              h('p', { className: 'ts-help' }, T(t, 'reports.field.gaugeHelp'))) : null,
+            h('div', { className: 'ts-span2' },
+              h(Field, { label: T(t, 'reports.field.sql') + ' *', htmlFor: 'ts-report-sql', help: T(t, 'reports.field.sqlHelp') },
+                h('textarea', {
+                  id: 'ts-report-sql', className: 'ts-input ts-textarea', value: editor.sql, rows: 10,
+                  spellCheck: false, autoCapitalize: 'off', autoCorrect: 'off',
+                  placeholder: T(t, connectionKind === 'tdengine' ? 'reports.field.sqlPlaceholderTd' : 'reports.field.sqlPlaceholderInflux'),
+                  onChange: (event) => updateEditor({ sql: event.target.value }),
+                })),
+              h('div', { className: 'tsSqlActions' },
+                h('button', {
+                  type: 'button', className: 'ts-btn ts-btnSmall',
+                  onClick: runPreview, disabled: previewLoading || saving,
+                }, previewLoading ? h(Spinner) : h(Icon, { name: 'play', size: 13 }),
+                T(t, previewLoading ? 'reports.previewing' : RPC_ACTIONS.REPORTS_PREVIEW)))),
+            editor.chartType === 'table' ? null
+              : editor.chartType === 'alarmList' ? h('div', { className: 'ts-span2 ts-fieldSection' },
+                h('div', { className: 'ts-label' }, T(t, 'reports.field.alarmFields')),
+                h('div', { className: 'ts-fieldGrid' },
+                  h(Field, { label: T(t, 'reports.field.xField'), htmlFor: 'ts-report-x' },
+                    columnSelect({
+                      id: 'ts-report-x', value: selectedX, autoName: autoXName,
+                      onChange: (event) => updateEditor({ xField: event.target.value }),
+                    })),
+                  h(Field, { label: T(t, 'reports.field.severityField'), htmlFor: 'ts-report-severity' },
+                    columnSelect({
+                      id: 'ts-report-severity',
+                      value: colNames.includes(editor.severityField) ? editor.severityField : '',
+                      autoName: alarmFields.severityIndex >= 0 ? colNames[alarmFields.severityIndex] : '',
+                      onChange: (event) => updateEditor({ severityField: event.target.value }),
+                    })),
+                  h(Field, { label: T(t, 'reports.field.messageField'), htmlFor: 'ts-report-message' },
+                    columnSelect({
+                      id: 'ts-report-message',
+                      value: colNames.includes(editor.messageField) ? editor.messageField : '',
+                      autoName: alarmFields.messageIndex >= 0 ? colNames[alarmFields.messageIndex] : '',
+                      onChange: (event) => updateEditor({ messageField: event.target.value }),
+                    })),
+                ),
+                h('p', { className: 'ts-help' }, T(t, 'reports.field.alarmHelp')),
+              )
+              : editor.chartType === 'stateTimeline' ? h('div', { className: 'ts-span2 ts-fieldSection' },
+                h('div', { className: 'ts-label' }, T(t, 'reports.field.stateFields')),
+                h('div', { className: 'ts-fieldGrid' },
+                  h(Field, { label: T(t, 'reports.field.xField'), htmlFor: 'ts-report-x' },
+                    columnSelect({
+                      id: 'ts-report-x', value: selectedX, autoName: autoXName,
+                      onChange: (event) => updateEditor({ xField: event.target.value }),
+                    })),
+                  h(Field, { label: T(t, 'reports.field.stateField'), htmlFor: 'ts-report-state' },
+                    columnSelect({
+                      id: 'ts-report-state',
+                      value: colNames.includes(editor.stateField) ? editor.stateField : '',
+                      autoName: stateFields.stateIndex >= 0 ? colNames[stateFields.stateIndex] : '',
+                      onChange: (event) => updateEditor({ stateField: event.target.value }),
+                    })),
+                ),
+                h('p', { className: 'ts-help' }, T(t, 'reports.field.stateHelp')),
+              )
+              : editor.chartType === 'histogram' ? h('div', { className: 'ts-span2 ts-fieldSection' },
+                h('div', { className: 'ts-label' }, T(t, 'reports.field.histogramFields')),
+                h('div', { className: 'ts-fieldGrid' },
+                  h(Field, { label: T(t, 'reports.field.histogramValue'), htmlFor: 'ts-report-stat-y' },
+                    columnSelect({
+                      id: 'ts-report-stat-y', value: selectedSingleValue, autoName: singleValueName, names: yOptionNames,
+                      onChange: (event) => updateEditor({ yFields: event.target.value ? [event.target.value] : [] }),
+                    })),
+                  h(Field, { label: T(t, 'reports.field.histogramBins'), htmlFor: 'ts-report-bin-count' },
+                    h('input', {
+                      id: 'ts-report-bin-count', className: 'ts-input', type: 'number', min: 3, max: 40, step: 1,
+                      value: editor.histogramBins,
+                      onChange: (event) => updateEditor({ histogramBins: event.target.value }),
+                    })),
+                ),
+                h('p', { className: 'ts-help' }, T(t, 'reports.field.histogramHelp')),
+              )
+              : editor.chartType === 'heatmap' ? h('div', { className: 'ts-span2 ts-fieldSection' },
+                h('div', { className: 'ts-label' }, T(t, 'reports.field.heatmapFields')),
+                h('div', { className: 'ts-fieldGrid' },
+                  h(Field, { label: T(t, 'reports.field.xField'), htmlFor: 'ts-report-x' },
+                    columnSelect({
+                      id: 'ts-report-x', value: selectedX, autoName: autoXName,
+                      onChange: (event) => updateEditor({ xField: event.target.value }),
+                    })),
+                  h(Field, { label: T(t, 'reports.field.seriesField'), htmlFor: 'ts-report-series' },
+                    columnSelect({
+                      id: 'ts-report-series',
+                      value: colNames.includes(editor.seriesField) ? editor.seriesField : '',
+                      autoName: heatmapFields.seriesIndex >= 0 ? colNames[heatmapFields.seriesIndex] : '',
+                      onChange: (event) => updateEditor({ seriesField: event.target.value }),
+                    })),
+                  h(Field, { label: T(t, 'reports.field.heatmapValue'), htmlFor: 'ts-report-stat-y' },
+                    columnSelect({
+                      id: 'ts-report-stat-y', value: selectedSingleValue, autoName: singleValueName, names: yOptionNames,
+                      onChange: (event) => updateEditor({ yFields: event.target.value ? [event.target.value] : [] }),
+                    })),
+                ),
+                h('p', { className: 'ts-help' }, T(t, 'reports.field.heatmapHelp')),
+              )
+              : editor.chartType === 'sparkline' ? h('div', { className: 'ts-span2 ts-fieldSection' },
+                h('div', { className: 'ts-fieldGrid' },
+                  h(Field, { label: T(t, 'reports.field.xField'), htmlFor: 'ts-report-x' },
+                    columnSelect({
+                      id: 'ts-report-x', value: selectedX, autoName: autoXName,
+                      onChange: (event) => updateEditor({ xField: event.target.value }),
+                    })),
+                  h(Field, { label: T(t, 'reports.field.sparkValue'), htmlFor: 'ts-report-stat-y' },
+                    columnSelect({
+                      id: 'ts-report-stat-y', value: selectedSingleValue, autoName: singleValueName, names: yOptionNames,
+                      onChange: (event) => updateEditor({ yFields: event.target.value ? [event.target.value] : [] }),
+                    })),
+                ),
+                h('p', { className: 'ts-help' }, T(t, 'reports.field.sparkHelp')),
+              )
+              : editor.chartType === 'pie' || editor.chartType === 'donut' ? h('div', { className: 'ts-span2 ts-fieldSection' },
+                h('div', { className: 'ts-fieldGrid' },
+                  h(Field, { label: T(t, 'reports.field.pieCategory'), htmlFor: 'ts-report-x' },
+                    columnSelect({
+                      id: 'ts-report-x', value: selectedX, autoName: pieAutoXName,
+                      onChange: (event) => updateEditor({ xField: event.target.value }),
+                    })),
+                  h(Field, { label: T(t, 'reports.field.pieValue'), htmlFor: 'ts-report-stat-y' },
+                    columnSelect({
+                      id: 'ts-report-stat-y', value: selectedSingleValue, autoName: singleValueName, names: yOptionNames,
+                      onChange: (event) => updateEditor({ yFields: event.target.value ? [event.target.value] : [] }),
+                    })),
+                ),
+                h('p', { className: 'ts-help' }, T(t, 'reports.field.pieHelp')),
+              )
+              : editor.chartType === 'stat' || editor.chartType === 'gauge' || editor.chartType === 'tank' ? h('div', { className: 'ts-span2 ts-fieldSection' },
+                h('div', { className: 'ts-field' },
+                  h('label', { className: 'ts-sublabel', htmlFor: 'ts-report-stat-y' }, T(t, singleValueKey)),
+                  columnSelect({
+                    id: 'ts-report-stat-y', value: selectedSingleValue, autoName: singleValueName, names: yOptionNames,
+                    onChange: (event) => updateEditor({ yFields: event.target.value ? [event.target.value] : [] }),
+                  })),
+                h('p', { className: 'ts-help' }, T(t, 'reports.field.yHelp')),
+              )
+              : h('div', { className: 'ts-span2 ts-fieldSection' },
+                h('div', { className: 'ts-fieldGrid' },
+                  h('div', null,
+                    h('label', { className: 'ts-sublabel', htmlFor: 'ts-report-x' },
+                      T(t, editor.chartType === 'scatter' ? 'reports.field.scatterX' : 'reports.field.xField')),
+                    columnSelect({
+                      id: 'ts-report-x', value: selectedX, autoName: autoXName,
+                      names: editor.chartType === 'scatter' ? numericNames : colNames,
+                      onChange: (event) => updateEditor({ xField: event.target.value }),
+                    })),
+                  h('div', null,
+                    h('div', { className: 'ts-sublabel' }, T(t, 'reports.field.yFields')),
+                    yCandidates.length === 0
+                      ? h('p', { className: 'ts-help' }, T(t, 'reports.field.yNoPreview'))
+                      : h('div', { className: 'ts-checkGrid', role: 'group', 'aria-label': T(t, 'reports.field.yFields') },
+                        yCandidates.map(({ column }) => {
+                          const checked = effectiveYNames.includes(column.name)
+                          return h('label', { key: column.name, className: cx('ts-checkPill', checked && 'ts-checkPillOn') },
+                            h('input', { type: 'checkbox', checked, onChange: () => toggleY(column.name) }),
+                            h('span', null, column.name))
+                        }))),
+                ),
+                h('p', { className: 'ts-help' }, yHelpText),
+              ),
+          ),
+          h('div', { className: 'tsFormActions tsReportFormActions' },
+            h('button', { type: 'button', className: 'ts-btn', onClick: closeEditor, disabled: saving }, T(t, 'cancel')),
+            h('div', { className: 'tsFormActionRight' },
+              h('button', { type: 'submit', className: 'ts-btn ts-btnPrimary', disabled: saving || previewLoading },
+                saving ? h(Spinner) : h(Icon, { name: 'check', size: 14 }), T(t, saving ? 'saving' : RPC_ACTIONS.REPORTS_SAVE)),
+            ),
+          ),
+        ),
+        h('aside', { className: 'tsPreviewPanel', 'aria-label': T(t, 'reports.previewTitle') },
+          h('div', { className: 'tsPreviewHead' },
+            h('div', null,
+              h('h3', { className: 'tsPreviewTitle' }, T(t, 'reports.previewTitle')),
+              previewResult
+                ? h('p', { className: 'tsPreviewMeta' },
+                  T(t, 'reports.previewMeta', { rows: previewResult.rowCount, ms: Math.round(previewResult.elapsedMs) }),
+                  previewResult.truncated ? ` · ${T(t, 'reports.previewTruncated', { rows: previewResult.rowCount })}` : '')
+                : null,
+            ),
+            h('button', { type: 'button', className: 'ts-btn ts-btnPrimary', onClick: runPreview, disabled: previewLoading || saving },
+              previewLoading ? h(Spinner) : h(Icon, { name: 'play', size: 14 }),
+              T(t, previewLoading ? 'reports.previewing' : RPC_ACTIONS.REPORTS_PREVIEW)),
+          ),
+          stale ? h('div', { className: 'tsStaleNote', role: 'status' }, h(Icon, { name: 'refresh', size: 13 }), T(t, 'reports.previewStale')) : null,
+          previewError ? h(Banner, { variant: 'error' }, previewError) : null,
+          h('div', { className: 'tsPreviewBody' },
+            previewLoading
+              ? h('div', { className: 'ts-dataEmpty' }, h(Spinner), h('span', null, T(t, 'reports.previewing')))
+              : previewResult
+                ? h(DataView, {
+                  result: previewResult,
+                  chartType: editor.chartType,
+                  xField: editor.xField,
+                  yFields: editor.yFields,
+                  gaugeMin: editor.gaugeMin,
+                  gaugeMax: editor.gaugeMax,
+                  gaugeWarn: editor.gaugeWarn,
+                  gaugeDanger: editor.gaugeDanger,
+                  unit: editor.unit,
+                  seriesField: editor.seriesField,
+                  severityField: editor.severityField,
+                  messageField: editor.messageField,
+                  stateField: editor.stateField,
+                  histogramBins: editor.histogramBins,
+                  t,
+                })
+                : !previewError
+                  ? h('div', { className: 'ts-dataEmpty' }, h(Icon, { name: 'play', size: 24 }), h('span', null, T(t, 'reports.previewEmpty')))
+                  : null,
+          ),
+        ),
+      ),
+    )
+  }
+
+  return h('section', { className: 'tsSection' },
+    h('div', { className: 'tsSectionHead' },
+      h('div', null,
+        h('h2', { className: 'tsSectionTitle' }, T(t, 'reports.title')),
+        h('p', { className: 'tsSectionSub' }, T(t, 'reports.subtitle')),
+      ),
+      h('div', { className: 'tsHeadActions' },
+        h('button', { type: 'button', className: 'ts-btn', onClick: refreshList, disabled: refreshing },
+          refreshing ? h(Spinner) : h(Icon, { name: 'refresh', size: 14 }), T(t, refreshing ? 'refreshing' : 'refresh')),
+        h('button', {
+          type: 'button', className: 'ts-btn ts-btnPrimary', onClick: openNew, disabled: connections.length === 0,
+        }, h(Icon, { name: 'plus', size: 14 }), T(t, 'reports.new')),
+      ),
+    ),
+    flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
+    listError ? h(Banner, { variant: 'error', onClose: () => setListError(''), closeLabel: T(t, 'common.close') }, listError) : null,
+    connections.length === 0
+      ? h(EmptyState, {
+        icon: 'database',
+        title: T(t, 'reports.noConnectionsTitle'),
+        description: T(t, 'reports.noConnectionsDesc'),
+        action: h('button', { type: 'button', className: 'ts-btn ts-btnPrimary', onClick: () => setActiveTab('connections') },
+          h(Icon, { name: 'arrowRight', size: 14 }), T(t, 'reports.goConnections')),
+      })
+      : reports.length === 0
+        ? h(EmptyState, {
+          icon: 'chart',
+          title: T(t, 'reports.emptyTitle'),
+          description: T(t, 'reports.emptyDesc'),
+          action: h('button', { type: 'button', className: 'ts-btn ts-btnPrimary', onClick: openNew },
+            h(Icon, { name: 'plus', size: 14 }), T(t, 'reports.emptyCta')),
+        })
+        : h('div', { className: 'tsCardGrid tsReportGrid' }, reports.map((report) => {
+          const connection = connectionById.get(report.connectionId)
+          const usage = reportUsageFor(dashboards, report.id)
+          const chartType = report.chartType || 'line'
+          const hasDescription = Boolean(report.description)
+          return h('article', {
+            key: report.id,
+            className: 'tsCard tsReportCard',
+            'data-chart-type': chartType,
+          },
+          h('div', { className: 'tsReportHead' },
+            h('div', { className: 'tsReportLead' },
+              h('div', { className: 'tsReportGlyph', 'aria-hidden': true }, h(ReportTypeGlyph, { type: chartType })),
+              h('div', { className: 'tsReportHeading' },
+                h('div', { className: 'tsCardTitleRow' },
+                  h('h3', { className: 'tsCardTitle tsReportTitle', title: report.name }, report.name),
+                  h('span', { className: 'tsBadge tsReportBadge' }, chartTypeLabel(t, chartType)),
+                ),
+                h('p', {
+                  className: cx('tsReportDesc', !hasDescription && 'tsReportDescEmpty'),
+                  title: hasDescription ? report.description : undefined,
+                }, hasDescription ? report.description : T(t, 'reports.noDescription')),
+              ),
+            ),
+            h('div', { className: 'tsCardActions tsReportActions' },
+              confirmDeleteId === report.id
+                ? h(React.Fragment, null,
+                  h('button', { type: 'button', className: 'ts-btn ts-btnDanger ts-btnSmall', onClick: () => removeReport(report.id) }, T(t, 'reports.confirmDelete')),
+                  h('button', { type: 'button', className: 'ts-btn ts-btnSmall', onClick: () => setConfirmDeleteId(null) }, T(t, 'cancel')))
+                : h(React.Fragment, null,
+                  h('button', { type: 'button', className: 'ts-btn ts-btnSmall tsReportEdit', onClick: () => openEdit(report) },
+                    h(Icon, { name: 'edit', size: 13 }), T(t, 'edit')),
+                  h('button', {
+                    type: 'button', className: 'ts-iconBtn ts-iconBtnDanger tsReportDelete',
+                    onClick: () => setConfirmDeleteId(report.id),
+                    'aria-label': T(t, 'delete'), title: T(t, 'delete'),
+                  }, h(Icon, { name: 'trash', size: 15 }))),
+            ),
+          ),
+          confirmDeleteId === report.id
+            ? h('div', { className: 'tsDeleteNotice', role: 'status' },
+              usage.widgets > 0
+                ? T(t, 'reports.deleteUsage', { dashboards: usage.dashboards, widgets: usage.widgets })
+                : T(t, 'reports.deleteUsageNone'))
+            : null,
+          h('div', { className: 'tsReportMeta' },
+            h('span', { className: cx('tsReportSource', !connection && 'tsDangerText') },
+              h(Icon, { name: 'database', size: 13 }),
+              h('span', { className: 'tsConnectionName' }, connection ? connection.name : T(t, 'reports.connectionMissing')),
+            ),
+            h('span', { className: 'tsDot', 'aria-hidden': true }, '·'),
+            h('span', { className: cx('tsReportDb', !connection && 'tsDangerText') }, connection ? connection.database : '—'),
+            usage.dashboards > 0
+              ? h('span', { className: 'tsReportUsage', title: T(t, 'reports.usageShort', { count: usage.dashboards }) },
+                h(Icon, { name: 'dashboard', size: 12 }),
+                T(t, 'reports.usageShort', { count: usage.dashboards }))
+              : null,
+          ),
+          h('div', { className: 'tsSqlBlock' },
+            h('div', { className: 'tsSqlBlockHead' },
+              h(Icon, { name: 'lock', size: 11 }),
+              h('span', null, T(t, 'reports.sqlReadOnly')),
+              h('span', { className: 'tsSqlBlockType', 'aria-hidden': true }, 'SQL'),
+            ),
+            h('pre', { className: 'tsSqlSnippet', tabIndex: 0, title: report.sql }, report.sql),
+          ))
+        })),
+  )
+}
