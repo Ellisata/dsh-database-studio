@@ -12,6 +12,10 @@ import {
   storageOptions,
 } from '../lib/store.js'
 
+// Native absolute paths keep these checks meaningful on Windows and POSIX CI runners.
+const FAKE_HOME = path.join(path.parse(process.cwd()).root, 'Users', 'tester')
+const FAKE_DSH_HOME = path.join(path.parse(process.cwd()).root, 'dsh-home')
+
 async function missing(file) {
   await assert.rejects(() => access(file), { code: 'ENOENT' })
 }
@@ -20,19 +24,20 @@ test('dataDir is an optional Config string whose empty default keeps the DSH_HOM
   assert.equal(Config({}).dataDir, '')
   assert.equal(Config({ dataDir: 'D:\\database-studio-data' }).dataDir, 'D:\\database-studio-data')
   assert.throws(() => Config({ dataDir: 42 }))
-  const env = { DSH_HOME: 'C:\\dsh-home' }
-  const defaultOptions = storageOptions({}, { env, userHome: 'C:\\Users\\tester' })
-  assert.equal(defaultDataDirectory(env, 'C:\\Users\\tester'), path.join(env.DSH_HOME, 'dsh-database-studio'))
+  const env = { DSH_HOME: FAKE_DSH_HOME }
+  const defaultOptions = storageOptions({}, { env, userHome: FAKE_HOME })
+  assert.equal(defaultDataDirectory(env, FAKE_HOME), path.join(env.DSH_HOME, 'dsh-database-studio'))
+  assert.equal(defaultDataDirectory({}, FAKE_HOME), path.join(FAKE_HOME, '.dsh', 'dsh-database-studio'))
   assert.equal(defaultOptions.file, path.join(env.DSH_HOME, 'dsh-database-studio', 'store.sqlite'))
   assert.equal(defaultOptions.seedDatabaseFile, undefined)
-  assert.equal(storageOptions({ dataDir: '   ' }, { env, userHome: 'C:\\Users\\tester' }).file, defaultOptions.file)
+  assert.equal(storageOptions({ dataDir: '   ' }, { env, userHome: FAKE_HOME }).file, defaultOptions.file)
 })
 
 test('configured data directories must be absolute or home-relative and may not be files', async () => {
-  assert.throws(() => resolveDataDirectory('relative\\data', 'C:\\Users\\tester'), (error) => (
+  assert.throws(() => resolveDataDirectory(path.join('relative', 'data'), FAKE_HOME), (error) => (
     error.code === 'config-invalid' && /绝对路径/.test(error.message)
   ))
-  assert.equal(resolveDataDirectory('~/data', 'C:\\Users\\tester'), path.join('C:\\Users\\tester', 'data'))
+  assert.equal(resolveDataDirectory('~/data', FAKE_HOME), path.join(FAKE_HOME, 'data'))
   const dir = await mkdtemp(path.join(tmpdir(), 'database-studio-config-invalid-'))
   try {
     const occupied = path.join(dir, 'plain-file')
