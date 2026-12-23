@@ -14,8 +14,8 @@
 ## 功能
 
 - **数据连接**：配置并测试 TDengine 3.x / InfluxDB 3 连接；支持复制连接（凭据在宿主端复制，不回传页面）；非本机 `http://` 地址提示明文风险。
-- **AI 工具**：`db_list_connections`、`db_describe`、`db_query`（只读 SQL）与 `db_save_report`，与页面表单共用同一套宿主校验与存储。
-- **报表与图表**：写只读 SQL、运行真实查询预览并保存为报表；支持 19 种图表类型，全部手写 SVG，无额外图表库。
+- **AI 工具**：`db_list_connections`、`db_describe`、`db_query`（只读 SQL）、`db_list_reports`、`db_get_report` 与 `db_save_report`，与页面表单共用同一套宿主校验与存储。
+- **报表与图表**：写只读 SQL、运行真实查询预览并保存为报表；报表页和看板报表抽屉支持按名称/说明/SQL 关键词、连接和图表类型检索，并按最近更新或名称排序；支持 19 种图表类型，全部手写 SVG，无额外图表库。
 - **拖拽看板**：12 列网格拖入、移动、交换与缩放；经典浅色、四套浅色预置、五套驾驶舱极光风格与高级自定义配色；按看板设置自动刷新间隔。
 - **物模型与编码字典**：配置物模型 OpenAPI 来源，通过字段映射或 JSONata 转换为固定结构，同步为按数据连接隔离的编码字典；查询结果中的 `thing_model_code`、`property_code` 显示为中文名。
 - **安全与存储**：凭据只写入 DSH 凭据库，状态保存在 `$DSH_HOME/dsh-database-studio/store.sqlite`（Node 内置 `node:sqlite`）。
@@ -74,6 +74,8 @@
 - `db_list_connections`：列出连接 id、名称、类型、数据库和 TDengine 超级表；不返回密码或 Token。
 - `db_describe`：查看 TDengine 配置超级表的字段，或 InfluxDB 3 的用户表与字段。
 - `db_query`：执行单条只读 SQL，返回 `columns`、`rows`、`rowCount`、`truncated`、`elapsedMs`；最多返回 200 行（可传 `maxRows` 1–200）。
+- `db_list_reports`：按关键词（名称、说明、SQL、图表类型、连接名/库名）、连接和图表类型检索已保存的报表，返回元数据与最近更新时间，不返回 SQL 正文。
+- `db_get_report`：按报表 id 读取完整配置与只读 SQL，便于复用或修改已有报表。
 - `db_save_report`：把已确认的查询保存为报表，供用户随后拖进看板；支持全部 19 种图表类型。
 
 AI 工具和页面表单调用同一套宿主校验与存储逻辑。工具结果不包含凭据明文；只有宿主服务内部使用凭据访问已配置的数据源。

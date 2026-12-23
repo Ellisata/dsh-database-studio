@@ -14,8 +14,8 @@ Adds a database workspace to DeepSeek Harness: connect TDengine 3.x / InfluxDB 3
 ## Features
 
 - **Connections**: configure and test TDengine 3.x / InfluxDB 3 connections; duplicate connections with credentials copied host-side and never returned to the page; warn about plain `http://` links to non-local hosts.
-- **AI tools**: `db_list_connections`, `db_describe`, `db_query` (read-only SQL) and `db_save_report`, sharing the host validation and storage logic with the page forms.
-- **Reports and charts**: write read-only SQL, run a live query preview and save reports; 19 chart types, all rendered with hand-written SVG and no charting library dependency.
+- **AI tools**: `db_list_connections`, `db_describe`, `db_query` (read-only SQL), `db_list_reports`, `db_get_report` and `db_save_report`, sharing the host validation and storage logic with the page forms.
+- **Reports and charts**: write read-only SQL, run a live query preview and save reports; the reports page and dashboard report drawer support keyword search over name/description/SQL plus connection and chart-type filters, sorted by last update or name; 19 chart types, all rendered with hand-written SVG and no charting library dependency.
 - **Drag-and-drop dashboards**: 12-column grid for dragging, moving, swapping and resizing widgets; classic light, four light presets, five cockpit aurora styles and advanced custom colors; optional per-dashboard auto-refresh interval.
 - **Thing models and code dictionaries**: configure thing-model OpenAPI sources, transform responses with field mapping or JSONata into a fixed shape, and sync them into a per-connection code dictionary; `thing_model_code` and `property_code` result columns display Chinese names.
 - **Security and storage**: credentials live only in the DSH credential store; state lives in `$DSH_HOME/dsh-database-studio/store.sqlite` (Node's built-in `node:sqlite`).
@@ -74,6 +74,8 @@ Enter the HTTP(S) base address; endpoint suffixes added by mistake are stripped 
 - `db_list_connections`: lists connection id, name, kind, database and TDengine super table; never returns passwords or tokens.
 - `db_describe`: shows the columns of the configured TDengine super table, or InfluxDB 3 user tables and columns.
 - `db_query`: runs one read-only SQL statement and returns `columns`, `rows`, `rowCount`, `truncated`, `elapsedMs`; at most 200 rows (pass `maxRows` 1–200).
+- `db_list_reports`: searches saved reports by keyword (name, description, SQL, chart type, connection name/database), connection and chart type; returns metadata and last-updated time without SQL bodies.
+- `db_get_report`: reads one report's full configuration and read-only SQL by id, so existing reports can be reused or edited.
 - `db_save_report`: saves a confirmed query as a report for the user to drag into a dashboard; supports all 19 chart types.
 
 AI tools and page forms share the same host validation and storage logic. Tool results never contain plaintext credentials; only the host service uses credentials internally to reach configured data sources.

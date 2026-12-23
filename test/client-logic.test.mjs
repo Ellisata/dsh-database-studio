@@ -23,6 +23,7 @@ import {
   thingSourceDraftFrom,
   thingSourcePayload,
 } from '../src/client/thing-model-logic.js'
+import { filterReports, matchesReport, sortReports } from '../shared/report-search.js'
 
 // The extracted logic modules are pure: no React, DOM, or RPC is needed.
 const t = (key) => en[key]
@@ -192,4 +193,39 @@ test('thing-model source drafts, payloads and previews stay pure', () => {
   }, 1)
   assert.equal(dictionary.truncated, true)
   assert.equal(dictionary.rows.length, 1)
+})
+
+test('report search matches fields, ANDs tokens, applies facets and sorts', () => {
+  const reports = [
+    {
+      id: 'r1', name: '车间温度趋势', description: '昨日平均温度', connectionId: 'c1', chartType: 'line',
+      sql: 'SELECT ts, AVG(temp) FROM meters INTERVAL(1h)', updatedAt: '2026-01-02T00:00:00.000Z',
+    },
+    {
+      id: 'r2', name: '电压仪表', description: '', connectionId: 'c2', chartType: 'gauge',
+      sql: 'SELECT voltage FROM meters', updatedAt: '2026-01-03T00:00:00.000Z',
+    },
+    {
+      id: 'r3', name: '压力分布', description: '压力直方图', connectionId: 'c1', chartType: 'histogram',
+      sql: 'SELECT pressure FROM samples', updatedAt: '2026-01-01T00:00:00.000Z',
+    },
+  ]
+  const connectionById = new Map([
+    ['c1', { id: 'c1', name: '电表库', database: 'demo' }],
+    ['c2', { id: 'c2', name: '压力库', database: 'metrics' }],
+  ])
+
+  assert.deepEqual(filterReports(reports, { query: '', connectionById }).map((r) => r.id), ['r1', 'r2', 'r3'])
+  assert.deepEqual(filterReports(reports, { query: '温度 1h', connectionById }).map((r) => r.id), ['r1'])
+  assert.deepEqual(filterReports(reports, { query: 'SELECT', connectionById }).map((r) => r.id), ['r1', 'r2', 'r3'])
+  assert.deepEqual(filterReports(reports, { query: 'gauge', connectionById }).map((r) => r.id), ['r2'])
+  assert.deepEqual(filterReports(reports, { query: '压力库', connectionById }).map((r) => r.id), ['r2'])
+  assert.deepEqual(filterReports(reports, { connectionId: 'c1', connectionById }).map((r) => r.id), ['r1', 'r3'])
+  assert.deepEqual(filterReports(reports, { chartType: 'gauge', connectionById }).map((r) => r.id), ['r2'])
+  assert.equal(matchesReport(reports[0], { query: '不存在' }), false)
+
+  assert.deepEqual(sortReports(reports).map((r) => r.id), ['r2', 'r1', 'r3'])
+  const named = [{ id: 'b', name: 'Beta' }, { id: 'a', name: 'Alpha' }]
+  assert.deepEqual(sortReports(named, 'name').map((r) => r.id), ['a', 'b'])
+  assert.deepEqual(sortReports(reports, 'stored').map((r) => r.id), ['r1', 'r2', 'r3'])
 })

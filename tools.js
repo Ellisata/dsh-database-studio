@@ -139,6 +139,99 @@ export function createTools(service) {
     },
   }
 
+  const listReportsTool = {
+    name: 'db_list_reports',
+    description: '检索「数据库工作台」中已保存的报表，返回 id、名称、说明、所属连接、图表类型和更新时间，不返回 SQL 正文。query 按空白拆词后对名称、说明、SQL、图表类型和连接名/库名做大小写不敏感匹配；可另用 connectionId 和 chartType 筛选，结果按最近更新排序，最多返回 limit 条（默认 20，最多 50）。需要查看或复用某条报表的完整配置与 SQL 时，再用 db_get_report。',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: '可选：搜索关键词，多个词用空格分隔并同时满足。' },
+        connectionId: { type: 'string', description: '可选：只返回指定连接的报表，可由 db_list_connections 取得。' },
+        chartType: { type: 'string', enum: [...CHART_TYPES], description: '可选：只返回指定图表类型的报表。' },
+        limit: { type: 'integer', minimum: 1, maximum: 50, description: '最多返回的报表数量，默认 20，最大 50。' },
+      },
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          reports: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                name: { type: 'string' },
+                description: { type: 'string' },
+                connectionId: { type: 'string' },
+                connectionName: { type: 'string' },
+                chartType: { type: 'string' },
+                updatedAt: { type: 'string' },
+              },
+              required: ['id', 'name', 'description', 'connectionId', 'connectionName', 'chartType', 'updatedAt'],
+            },
+          },
+          total: { type: 'integer' },
+          truncated: { type: 'boolean' },
+        },
+        required: ['reports', 'total', 'truncated'],
+      },
+      render: (_args, value) => {
+        if (value.reports.length === 0) {
+          return [textBlock('没有匹配的报表。可放宽 query，或不传 connectionId / chartType 重试。')]
+        }
+        const lines = value.reports.map((report) =>
+          `${report.id} | ${report.name} | ${report.chartType} | conn=${report.connectionId}${report.connectionName ? ` (${report.connectionName})` : ''}${report.description ? ` | ${report.description}` : ''}`)
+        if (value.truncated) lines.push(`… 共 ${value.total} 条匹配，已截断为前 ${value.reports.length} 条；可缩小 query 或调大 limit。`)
+        return [textBlock(lines.join('\n'))]
+      },
+    },
+    async execute(args) {
+      const input = args && typeof args === 'object' ? args : {}
+      return service.listReportsForAgent(input)
+    },
+  }
+
+  const getReportTool = {
+    name: 'db_get_report',
+    description: '按报表 id 读取「数据库工作台」中一条报表的完整配置，包括只读 SQL、图表类型、字段映射、量程阈值和所属连接。修改或复用已有报表前使用；可先用 db_list_reports 按名称、说明或 SQL 关键词找到 id。',
+    parameters: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '由 db_list_reports 返回的报表 id。' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: true,
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          description: { type: 'string' },
+          connectionId: { type: 'string' },
+          connectionName: { type: 'string' },
+          sql: { type: 'string' },
+          chartType: { type: 'string' },
+          xField: { type: 'string' },
+          yFields: { type: 'array', items: { type: 'string' } },
+          updatedAt: { type: 'string' },
+        },
+        required: ['id', 'name', 'connectionId', 'sql', 'chartType'],
+      },
+      render: (_args, value) => renderStructured(value),
+    },
+    async execute(args) {
+      const input = args && typeof args === 'object' ? args : {}
+      return service.getReportForAgent(input.id)
+    },
+  }
+
   const saveReportTool = {
     name: 'db_save_report',
     description: '把一条已通过 db_query 验证的只读查询保存为「数据库工作台」中的报表，之后用户可在看板编辑模式里把它拖入看板。支持 line、area、bar、combo（首系列柱状、其余折线）、stackedBar、stackedArea、scatter、heatmap、histogram、dualCombo（首系列左轴柱状、其余右轴折线）、stat、gauge、tank、pie、donut、sparkline、alarmList、stateTimeline、table 图表类型。xField 通常是时间/分类列，yFields 是数值列名数组，均指 SQL 结果列名；省略时由界面自动推断。scatter 的 xField 与 yFields 都应选数值列；heatmap 用 xField 作列、seriesField 作行分类、yFields 首个数值列作颜色值；histogram 用 yFields 首个数值列和 histogramBins 分箱；alarmList 可用 severityField/messageField 映射级别和内容；stateTimeline 用 stateField 映射状态。gauge 和 tank 可用 gaugeMin/gaugeMax/gaugeWarn/gaugeDanger/unit 定义量程阈值和单位；pie/donut 用 xField 分类、yFields 首个数值列计算占比，sparkline 用 xField 和 yFields 首个数值列展示迷你趋势。仅在用户希望保存或做成图表/报表时调用。',
@@ -193,5 +286,5 @@ export function createTools(service) {
     },
   }
 
-  return [listConnectionsTool, describeTool, queryTool, saveReportTool]
+  return [listConnectionsTool, describeTool, queryTool, listReportsTool, getReportTool, saveReportTool]
 }

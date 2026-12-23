@@ -95,7 +95,7 @@ test('host plugin registers the Connection RPC channel and all agent tools', asy
   assert.equal(missing.ok, false)
   assert.equal(missing.error.code, 'not-found')
   assert.deepEqual([...tools.keys()].sort(), [
-    'db_describe', 'db_list_connections', 'db_query', 'db_save_report',
+    'db_describe', 'db_get_report', 'db_list_connections', 'db_list_reports', 'db_query', 'db_save_report',
   ])
   for (const tool of tools.values()) {
     assert.equal(tool.parameters.type, 'object')
@@ -157,6 +157,26 @@ test('agent tools list connections, describe, query, and save a report through o
   assert.equal(storedReports[0].id, saved.id)
   const storedConnections = readEntityRows(path.join(storeDir, 'store.sqlite'), 'connections')
   assert.equal(JSON.stringify([...storedConnections, ...storedReports]).includes('td-secret'), false)
+
+  const foundReports = await tools.get('db_list_reports').execute({ query: '电压 趋势' }, exec)
+  assert.equal(foundReports.total, 1)
+  assert.equal(foundReports.truncated, false)
+  assert.equal(foundReports.reports[0].id, saved.id)
+  assert.equal(foundReports.reports[0].connectionName, '测试电表')
+  assert.equal(foundReports.reports[0].chartType, 'line')
+  assert.equal(JSON.stringify(foundReports).includes('SELECT ts'), false)
+  const noMatch = await tools.get('db_list_reports').execute({ query: '不存在的关键词' }, exec)
+  assert.equal(noMatch.total, 0)
+  const byFacet = await tools.get('db_list_reports').execute({
+    connectionId: 'conn-test', chartType: 'gauge',
+  }, exec)
+  assert.equal(byFacet.total, 0)
+
+  const detail = await tools.get('db_get_report').execute({ id: saved.id }, exec)
+  assert.equal(detail.sql, 'SELECT ts, voltage FROM meters ORDER BY ts LIMIT 10')
+  assert.equal(detail.connectionName, '测试电表')
+  assert.deepEqual(detail.yFields, ['voltage'])
+  await assert.rejects(() => tools.get('db_get_report').execute({ id: 'missing' }, exec), /未找到报表/)
 
   const rendered = tools.get('db_query').output.render({}, result)
   assert.equal(rendered[0].type, 'text')

@@ -5,6 +5,7 @@
  */
 
 import { RPC_ACTIONS } from '../../shared/rpc-actions.js'
+import { filterReports, sortReports } from '../../shared/report-search.js'
 import { React, h, useState, useEffect, useRef, useMemo } from './runtime.js'
 import { T, cx, errorMessage } from './utils.js'
 import { callApi } from './api.js'
@@ -44,6 +45,22 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
   const [flash, setFlash] = useState('')
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [search, setSearch] = useState('')
+  const [filterConnectionId, setFilterConnectionId] = useState('')
+  const [filterChartType, setFilterChartType] = useState('')
+  const [sortMode, setSortMode] = useState('recent')
+  const visibleReports = useMemo(() => sortReports(filterReports(reports, {
+    query: search,
+    connectionId: filterConnectionId,
+    chartType: filterChartType,
+    connectionById,
+  }), sortMode), [reports, search, filterConnectionId, filterChartType, connectionById, sortMode])
+  const filtersActive = Boolean(search.trim() || filterConnectionId || filterChartType)
+  const clearFilters = () => {
+    setSearch('')
+    setFilterConnectionId('')
+    setFilterChartType('')
+  }
   const dirty = editor !== null && JSON.stringify(editor) !== baselineRef.current
 
   useLeaveGuard(setLeaveGuard, dirty, T(t, 'reports.unsavedConfirm'))
@@ -563,6 +580,39 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
     ),
     flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
     listError ? h(Banner, { variant: 'error', onClose: () => setListError(''), closeLabel: T(t, 'common.close') }, listError) : null,
+    connections.length > 0 && reports.length > 0 ? h('div', { className: 'tsFilterBar', role: 'search' },
+      h('input', {
+        type: 'search', className: 'ts-input tsFilterSearch', value: search,
+        placeholder: T(t, 'reports.searchPlaceholder'),
+        'aria-label': T(t, 'reports.searchPlaceholder'),
+        onChange: (event) => setSearch(event.target.value),
+      }),
+      h('select', {
+        className: 'ts-input ts-select tsFilterSelect', value: filterConnectionId,
+        'aria-label': T(t, 'reports.filter.allConnections'),
+        onChange: (event) => setFilterConnectionId(event.target.value),
+      },
+      h('option', { value: '' }, T(t, 'reports.filter.allConnections')),
+      connections.map((connection) => h('option', { key: connection.id, value: connection.id }, connection.name))),
+      h('select', {
+        className: 'ts-input ts-select tsFilterSelect', value: filterChartType,
+        'aria-label': T(t, 'reports.filter.allChartTypes'),
+        onChange: (event) => setFilterChartType(event.target.value),
+      },
+      h('option', { value: '' }, T(t, 'reports.filter.allChartTypes')),
+      REPORT_CHART_TYPES.map((type) => h('option', { key: type, value: type }, T(t, `chart.${type}`)))),
+      h('select', {
+        className: 'ts-input ts-select tsFilterSelect', value: sortMode,
+        'aria-label': T(t, 'reports.sort.label'),
+        onChange: (event) => setSortMode(event.target.value),
+      },
+      h('option', { value: 'recent' }, T(t, 'reports.sort.recent')),
+      h('option', { value: 'name' }, T(t, 'reports.sort.name'))),
+      h('span', { className: 'tsFilterCount', role: 'status' },
+        T(t, 'reports.filter.count', { shown: visibleReports.length, total: reports.length })),
+      filtersActive ? h('button', { type: 'button', className: 'ts-btn ts-btnSmall', onClick: clearFilters },
+        T(t, 'reports.filter.clear')) : null,
+    ) : null,
     connections.length === 0
       ? h(EmptyState, {
         icon: 'database',
@@ -579,7 +629,15 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
           action: h('button', { type: 'button', className: 'ts-btn ts-btnPrimary', onClick: openNew },
             h(Icon, { name: 'plus', size: 14 }), T(t, 'reports.emptyCta')),
         })
-        : h('div', { className: 'tsCardGrid tsReportGrid' }, reports.map((report) => {
+        : visibleReports.length === 0
+          ? h(EmptyState, {
+            icon: 'chart',
+            title: T(t, 'reports.filter.emptyTitle'),
+            description: T(t, 'reports.filter.emptyDesc'),
+            action: h('button', { type: 'button', className: 'ts-btn ts-btnPrimary', onClick: clearFilters },
+              T(t, 'reports.filter.clear')),
+          })
+          : h('div', { className: 'tsCardGrid tsReportGrid' }, visibleReports.map((report) => {
           const connection = connectionById.get(report.connectionId)
           const usage = reportUsageFor(dashboards, report.id)
           const chartType = report.chartType || 'line'

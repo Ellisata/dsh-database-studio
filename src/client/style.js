@@ -39,6 +39,10 @@ export const CSS = `
 .tsSectionTitle { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; }
 .tsSectionSub { margin: 5px 0 0; max-width: 780px; font-size: 13px; line-height: 1.55; color: var(--ts-ui-label-secondary); }
 .tsHeadActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.tsFilterBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.tsFilterSearch { flex: 1 1 240px; max-width: 380px; min-width: 180px; }
+.tsFilterSelect { flex: 0 1 auto; width: auto; min-width: 130px; max-width: 220px; }
+.tsFilterCount { color: var(--ts-ui-label-secondary); font-size: 12px; white-space: nowrap; }
 .ts-backBtn { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 5px; padding: 0; border: 0; background: transparent; color: var(--ts-ui-label-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .ts-backBtn:hover { color: var(--ts-ui-label-primary); }
 .ts-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--ts-ui-border-l2); border-radius: 8px; background: var(--ts-ui-bg-layer-1); color: var(--ts-ui-label-primary); font: inherit; font-size: 13px; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
@@ -381,6 +385,7 @@ export const CSS = `
 .tsPaletteHead { display: flex; flex-direction: column; gap: 4px; }
 .tsPaletteTitle { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; }
 .tsPaletteHelp { margin: 4px 0 0; color: var(--ts-ui-label-secondary); font-size: 12px; line-height: 1.45; }
+.tsPaletteSearch { flex: none; min-height: 30px; padding: 4px 9px; font-size: 12.5px; }
 .tsPaletteList { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .tsPaletteItem { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-base); cursor: grab; user-select: none; }
 .tsPaletteItem:hover { border-color: var(--ts-ui-border-l2); }

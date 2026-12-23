@@ -486,6 +486,16 @@
     "reports.subtitle": "\u4FDD\u5B58\u53EA\u8BFB SQL \u548C\u56FE\u8868\u914D\u7F6E\u3002\u4FDD\u5B58\u540E\u7684\u62A5\u8868\u4F1A\u51FA\u73B0\u5728\u770B\u677F\u7F16\u8F91\u6A21\u5F0F\u7684\u62A5\u8868\u62BD\u5C49\u4E2D\u3002",
     "reports.new": "\u65B0\u5EFA\u62A5\u8868",
     "reports.refresh": "\u5237\u65B0\u62A5\u8868",
+    "reports.searchPlaceholder": "\u641C\u7D22\u62A5\u8868\u540D\u79F0\u3001\u8BF4\u660E\u6216 SQL\u2026",
+    "reports.filter.allConnections": "\u5168\u90E8\u8FDE\u63A5",
+    "reports.filter.allChartTypes": "\u5168\u90E8\u56FE\u8868\u7C7B\u578B",
+    "reports.filter.count": "\u663E\u793A {shown} / {total} \u5F20\u62A5\u8868",
+    "reports.filter.clear": "\u6E05\u9664\u7B5B\u9009",
+    "reports.filter.emptyTitle": "\u6CA1\u6709\u5339\u914D\u7684\u62A5\u8868",
+    "reports.filter.emptyDesc": "\u6362\u4E00\u4E2A\u5173\u952E\u8BCD\uFF0C\u6216\u6E05\u9664\u7B5B\u9009\u6761\u4EF6\u67E5\u770B\u5168\u90E8\u62A5\u8868\u3002",
+    "reports.sort.label": "\u6392\u5E8F",
+    "reports.sort.recent": "\u6700\u8FD1\u66F4\u65B0",
+    "reports.sort.name": "\u6309\u540D\u79F0",
     "reports.emptyTitle": "\u8FD8\u6CA1\u6709\u62A5\u8868",
     "reports.emptyDesc": "\u628A\u4E00\u6761 SQL \u4FDD\u5B58\u6210\u6298\u7EBF\u56FE\u3001\u67F1\u72B6\u56FE\u3001\u6307\u6807\u5361\u6216\u8868\u683C\uFF0C\u4E4B\u540E\u5C31\u53EF\u4EE5\u62D6\u8FDB\u770B\u677F\u3002",
     "reports.emptyCta": "\u65B0\u5EFA\u7B2C\u4E00\u4E2A\u62A5\u8868",
@@ -625,6 +635,8 @@
     "dash.goReports": "\u53BB\u521B\u5EFA\u62A5\u8868",
     "dash.paletteTitle": "\u62A5\u8868\u62BD\u5C49",
     "dash.paletteHelp": "\u628A\u62A5\u8868\u62D6\u8FDB\u753B\u5E03\uFF0C\u6216\u70B9\u51FB + \u6DFB\u52A0\u3002",
+    "dash.paletteSearchPlaceholder": "\u641C\u7D22\u62A5\u8868\u2026",
+    "dash.paletteNoMatch": "\u6CA1\u6709\u5339\u914D\u7684\u62A5\u8868\u3002",
     "dash.dragHint": "\u4ECE\u62A5\u8868\u62BD\u5C49\u62D6\u5230\u7F51\u683C\u7A7A\u4F4D\u5373\u53EF\u6309\u843D\u70B9\u653E\u7F6E\uFF1B\u628A\u4EFB\u610F\u62A5\u8868\u5361\u7247\u62D6\u5230\u7F51\u683C\u7A7A\u767D\u5904\u5373\u53EF\u79FB\u52A8\uFF0C\u62D6\u5230\u53E6\u4E00\u5F20\u5361\u7247\u4E0A\u5373\u53EF\u4E92\u6362\u4F4D\u7F6E\u3002\u62D6\u52A8\u53F3\u4E0B\u89D2\u6216\u7528\u65B9\u5411\u952E\u8C03\u6574\u5927\u5C0F\uFF0C\u805A\u7126\u5DE6\u4E0A\u89D2\u628A\u624B\u540E\u53EF\u7528\u65B9\u5411\u952E\u4EA4\u6362\u76F8\u90BB\u4F4D\u7F6E\u3002",
     "dash.swapShort": "\u677E\u5F00\u4E92\u6362",
     "dash.dropHint": "\u628A\u62A5\u8868\u62D6\u5230\u8FD9\u91CC",
@@ -985,6 +997,16 @@
     "reports.subtitle": "Save read-only SQL and chart settings. Saved reports appear in the report drawer while editing a dashboard.",
     "reports.new": "New report",
     "reports.refresh": "Refresh reports",
+    "reports.searchPlaceholder": "Search name, description, or SQL\u2026",
+    "reports.filter.allConnections": "All connections",
+    "reports.filter.allChartTypes": "All chart types",
+    "reports.filter.count": "Showing {shown} of {total} reports",
+    "reports.filter.clear": "Clear filters",
+    "reports.filter.emptyTitle": "No matching reports",
+    "reports.filter.emptyDesc": "Try another keyword, or clear the filters to see all reports.",
+    "reports.sort.label": "Sort",
+    "reports.sort.recent": "Recently updated",
+    "reports.sort.name": "Name",
     "reports.emptyTitle": "No reports yet",
     "reports.emptyDesc": "Save one SQL query as a line chart, bar chart, stat, or table. You can then drag it into a dashboard.",
     "reports.emptyCta": "Create the first report",
@@ -1124,6 +1146,8 @@
     "dash.goReports": "Create a report",
     "dash.paletteTitle": "Report drawer",
     "dash.paletteHelp": "Drag a report into the canvas, or click + to add it.",
+    "dash.paletteSearchPlaceholder": "Search reports\u2026",
+    "dash.paletteNoMatch": "No matching reports.",
     "dash.dragHint": "Drag a report from the drawer onto an empty grid cell to place it there. Drag any widget onto empty grid space to move it, or onto another card to swap positions. Resize from the lower-right corner or with the arrow keys; focus the upper-left handle and use the arrow keys to swap with a neighbor.",
     "dash.swapShort": "Drop to swap",
     "dash.dropHint": "Drop a report here",
@@ -3321,6 +3345,49 @@
         })) : null
       )
     );
+  }
+
+  // shared/report-search.js
+  var REPORT_SORT_MODES = Object.freeze(["recent", "name"]);
+  function searchTokens(query) {
+    if (typeof query !== "string") return [];
+    return query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  }
+  function reportSearchText(report, connection) {
+    return [
+      report.name,
+      report.description,
+      report.sql,
+      report.chartType,
+      connection && connection.name,
+      connection && connection.database
+    ].filter((part) => typeof part === "string" && part).join("\n").toLowerCase();
+  }
+  function matchesReport(report, options = {}) {
+    if (!report || typeof report !== "object") return false;
+    const { query = "", connectionId = "", chartType = "", connection } = options;
+    if (connectionId && report.connectionId !== connectionId) return false;
+    if (chartType && (report.chartType || "line") !== chartType) return false;
+    const tokens = searchTokens(query);
+    if (tokens.length === 0) return true;
+    const haystack = reportSearchText(report, connection);
+    return tokens.every((token) => haystack.includes(token));
+  }
+  function filterReports(reports, options = {}) {
+    if (!Array.isArray(reports)) return [];
+    const { connectionById } = options;
+    return reports.filter((report) => matchesReport(report, {
+      ...options,
+      connection: connectionById && typeof connectionById.get === "function" ? connectionById.get(report.connectionId) : options.connection
+    }));
+  }
+  function sortReports(reports, mode = "recent") {
+    if (!Array.isArray(reports)) return [];
+    if (!REPORT_SORT_MODES.includes(mode)) return [...reports];
+    if (mode === "name") {
+      return [...reports].sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")));
+    }
+    return [...reports].sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
   }
 
   // src/client/chart-model.js
@@ -5820,6 +5887,22 @@ ${formatValue(value)}`;
     const [flash, setFlash] = useState("");
     const [confirmDeleteId, setConfirmDeleteId] = useState(null);
     const [refreshing, setRefreshing] = useState(false);
+    const [search, setSearch] = useState("");
+    const [filterConnectionId, setFilterConnectionId] = useState("");
+    const [filterChartType, setFilterChartType] = useState("");
+    const [sortMode, setSortMode] = useState("recent");
+    const visibleReports = useMemo(() => sortReports(filterReports(reports, {
+      query: search,
+      connectionId: filterConnectionId,
+      chartType: filterChartType,
+      connectionById
+    }), sortMode), [reports, search, filterConnectionId, filterChartType, connectionById, sortMode]);
+    const filtersActive = Boolean(search.trim() || filterConnectionId || filterChartType);
+    const clearFilters = () => {
+      setSearch("");
+      setFilterConnectionId("");
+      setFilterChartType("");
+    };
     const dirty = editor !== null && JSON.stringify(editor) !== baselineRef.current;
     useLeaveGuard(setLeaveGuard, dirty, T(t, "reports.unsavedConfirm"));
     useEffect(() => {
@@ -6570,6 +6653,61 @@ ${formatValue(value)}`;
       ),
       flash ? h(Banner, { variant: "success", onClose: () => setFlash(""), closeLabel: T(t, "common.close") }, flash) : null,
       listError ? h(Banner, { variant: "error", onClose: () => setListError(""), closeLabel: T(t, "common.close") }, listError) : null,
+      connections.length > 0 && reports.length > 0 ? h(
+        "div",
+        { className: "tsFilterBar", role: "search" },
+        h("input", {
+          type: "search",
+          className: "ts-input tsFilterSearch",
+          value: search,
+          placeholder: T(t, "reports.searchPlaceholder"),
+          "aria-label": T(t, "reports.searchPlaceholder"),
+          onChange: (event) => setSearch(event.target.value)
+        }),
+        h(
+          "select",
+          {
+            className: "ts-input ts-select tsFilterSelect",
+            value: filterConnectionId,
+            "aria-label": T(t, "reports.filter.allConnections"),
+            onChange: (event) => setFilterConnectionId(event.target.value)
+          },
+          h("option", { value: "" }, T(t, "reports.filter.allConnections")),
+          connections.map((connection) => h("option", { key: connection.id, value: connection.id }, connection.name))
+        ),
+        h(
+          "select",
+          {
+            className: "ts-input ts-select tsFilterSelect",
+            value: filterChartType,
+            "aria-label": T(t, "reports.filter.allChartTypes"),
+            onChange: (event) => setFilterChartType(event.target.value)
+          },
+          h("option", { value: "" }, T(t, "reports.filter.allChartTypes")),
+          CHART_TYPES.map((type) => h("option", { key: type, value: type }, T(t, `chart.${type}`)))
+        ),
+        h(
+          "select",
+          {
+            className: "ts-input ts-select tsFilterSelect",
+            value: sortMode,
+            "aria-label": T(t, "reports.sort.label"),
+            onChange: (event) => setSortMode(event.target.value)
+          },
+          h("option", { value: "recent" }, T(t, "reports.sort.recent")),
+          h("option", { value: "name" }, T(t, "reports.sort.name"))
+        ),
+        h(
+          "span",
+          { className: "tsFilterCount", role: "status" },
+          T(t, "reports.filter.count", { shown: visibleReports.length, total: reports.length })
+        ),
+        filtersActive ? h(
+          "button",
+          { type: "button", className: "ts-btn ts-btnSmall", onClick: clearFilters },
+          T(t, "reports.filter.clear")
+        ) : null
+      ) : null,
       connections.length === 0 ? h(EmptyState, {
         icon: "database",
         title: T(t, "reports.noConnectionsTitle"),
@@ -6590,7 +6728,16 @@ ${formatValue(value)}`;
           h(Icon, { name: "plus", size: 14 }),
           T(t, "reports.emptyCta")
         )
-      }) : h("div", { className: "tsCardGrid tsReportGrid" }, reports.map((report) => {
+      }) : visibleReports.length === 0 ? h(EmptyState, {
+        icon: "chart",
+        title: T(t, "reports.filter.emptyTitle"),
+        description: T(t, "reports.filter.emptyDesc"),
+        action: h(
+          "button",
+          { type: "button", className: "ts-btn ts-btnPrimary", onClick: clearFilters },
+          T(t, "reports.filter.clear")
+        )
+      }) : h("div", { className: "tsCardGrid tsReportGrid" }, visibleReports.map((report) => {
         const connection = connectionById.get(report.connectionId);
         const usage = reportUsageFor(dashboards, report.id);
         const chartType = report.chartType || "line";
@@ -7235,6 +7382,12 @@ ${formatValue(value)}`;
     const reports = data.reports;
     const connections = data.connections;
     const reportById = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports]);
+    const connectionById = useMemo(() => new Map(connections.map((connection) => [connection.id, connection])), [connections]);
+    const [paletteQuery, setPaletteQuery] = useState("");
+    const paletteReports = useMemo(
+      () => filterReports(reports, { query: paletteQuery, connectionById }),
+      [reports, paletteQuery, connectionById]
+    );
     const [selectedId, setSelectedId] = useState(dashboards.length > 0 ? dashboards[0].id : null);
     const [editing, setEditing] = useState(false);
     const [draft, setDraft] = useState(null);
@@ -7935,34 +8088,54 @@ ${formatValue(value)}`;
         { className: "tsPaletteEmpty" },
         h("p", null, T(t, "dash.noReportsDesc")),
         h("button", { type: "button", className: "ts-btn", onClick: () => setActiveTab("reports") }, T(t, "dash.goReports"))
-      ) : h("div", { className: "tsPaletteList" }, reports.map((report) => h(
-        "div",
-        {
-          key: report.id,
-          className: "tsPaletteItem",
-          draggable: true,
-          title: T(t, "dash.dragHint"),
-          onDragStart: (event) => {
-            event.dataTransfer.effectAllowed = "copy";
-            event.dataTransfer.setData("application/x-timeseries-report", report.id);
-            event.dataTransfer.setData("text/plain", report.name);
-            beginDrag({ kind: "report", id: report.id });
-          },
-          onDragEnd: clearDrag
-        },
-        h("span", { className: "tsPaletteGrip" }, h(GripIcon)),
-        h(
+      ) : [
+        h("input", {
+          key: "palette-search",
+          type: "search",
+          className: "ts-input tsPaletteSearch",
+          value: paletteQuery,
+          placeholder: T(t, "dash.paletteSearchPlaceholder"),
+          "aria-label": T(t, "dash.paletteSearchPlaceholder"),
+          onChange: (event) => setPaletteQuery(event.target.value)
+        }),
+        paletteReports.length === 0 ? h(
           "div",
-          { className: "tsPaletteText" },
-          h("strong", { title: report.name }, report.name),
-          h("span", { className: "tsPaletteType" }, chartTypeLabel(t, report.chartType || "line"))
-        ),
-        h("button", {
-          type: "button",
-          className: "ts-btn ts-btnSmall",
-          onClick: () => addReport(report.id)
-        }, h(Icon, { name: "plus", size: 12 }), T(t, "dash.addReport"))
-      )))
+          { key: "palette-empty", className: "tsPaletteEmpty" },
+          h("p", null, T(t, "dash.paletteNoMatch")),
+          h(
+            "button",
+            { type: "button", className: "ts-btn ts-btnSmall", onClick: () => setPaletteQuery("") },
+            T(t, "reports.filter.clear")
+          )
+        ) : h("div", { key: "palette-list", className: "tsPaletteList" }, paletteReports.map((report) => h(
+          "div",
+          {
+            key: report.id,
+            className: "tsPaletteItem",
+            draggable: true,
+            title: T(t, "dash.dragHint"),
+            onDragStart: (event) => {
+              event.dataTransfer.effectAllowed = "copy";
+              event.dataTransfer.setData("application/x-timeseries-report", report.id);
+              event.dataTransfer.setData("text/plain", report.name);
+              beginDrag({ kind: "report", id: report.id });
+            },
+            onDragEnd: clearDrag
+          },
+          h("span", { className: "tsPaletteGrip" }, h(GripIcon)),
+          h(
+            "div",
+            { className: "tsPaletteText" },
+            h("strong", { title: report.name }, report.name),
+            h("span", { className: "tsPaletteType" }, chartTypeLabel(t, report.chartType || "line"))
+          ),
+          h("button", {
+            type: "button",
+            className: "ts-btn ts-btnSmall",
+            onClick: () => addReport(report.id)
+          }, h(Icon, { name: "plus", size: 12 }), T(t, "dash.addReport"))
+        )))
+      ]
     ) : null;
     const dropGhost = editing && dragInfo && dropPreview ? h("div", {
       className: cx("tsDropGhost", dragInfo.kind === "widget" && "tsDropGhostMove"),
@@ -8091,6 +8264,10 @@ ${formatValue(value)}`;
 .tsSectionTitle { margin: 0; font-size: 18px; line-height: 1.4; font-weight: 600; }
 .tsSectionSub { margin: 5px 0 0; max-width: 780px; font-size: 13px; line-height: 1.55; color: var(--ts-ui-label-secondary); }
 .tsHeadActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.tsFilterBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.tsFilterSearch { flex: 1 1 240px; max-width: 380px; min-width: 180px; }
+.tsFilterSelect { flex: 0 1 auto; width: auto; min-width: 130px; max-width: 220px; }
+.tsFilterCount { color: var(--ts-ui-label-secondary); font-size: 12px; white-space: nowrap; }
 .ts-backBtn { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 5px; padding: 0; border: 0; background: transparent; color: var(--ts-ui-label-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .ts-backBtn:hover { color: var(--ts-ui-label-primary); }
 .ts-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--ts-ui-border-l2); border-radius: 8px; background: var(--ts-ui-bg-layer-1); color: var(--ts-ui-label-primary); font: inherit; font-size: 13px; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
@@ -8433,6 +8610,7 @@ ${formatValue(value)}`;
 .tsPaletteHead { display: flex; flex-direction: column; gap: 4px; }
 .tsPaletteTitle { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; }
 .tsPaletteHelp { margin: 4px 0 0; color: var(--ts-ui-label-secondary); font-size: 12px; line-height: 1.45; }
+.tsPaletteSearch { flex: none; min-height: 30px; padding: 4px 9px; font-size: 12.5px; }
 .tsPaletteList { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .tsPaletteItem { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 8px; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-base); cursor: grab; user-select: none; }
 .tsPaletteItem:hover { border-color: var(--ts-ui-border-l2); }

@@ -6,6 +6,7 @@
  */
 
 import { RPC_ACTIONS } from '../../shared/rpc-actions.js'
+import { filterReports } from '../../shared/report-search.js'
 import { DASH_ROW_HEIGHT, DASH_GAP, DASHBOARD_PALETTE_IDS, DASHBOARD_COCKPIT_LABEL_KEYS } from './constants.js'
 import { React, h, useState, useEffect, useRef, useMemo, useCallback } from './runtime.js'
 import { T, cx, errorMessage } from './utils.js'
@@ -64,6 +65,12 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
   const reports = data.reports
   const connections = data.connections
   const reportById = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports])
+  const connectionById = useMemo(() => new Map(connections.map((connection) => [connection.id, connection])), [connections])
+  const [paletteQuery, setPaletteQuery] = useState('')
+  const paletteReports = useMemo(
+    () => filterReports(reports, { query: paletteQuery, connectionById }),
+    [reports, paletteQuery, connectionById],
+  )
   const [selectedId, setSelectedId] = useState(dashboards.length > 0 ? dashboards[0].id : null)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(null)
@@ -671,7 +678,20 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
         ? h('div', { className: 'tsPaletteEmpty' },
           h('p', null, T(t, 'dash.noReportsDesc')),
           h('button', { type: 'button', className: 'ts-btn', onClick: () => setActiveTab('reports') }, T(t, 'dash.goReports')))
-        : h('div', { className: 'tsPaletteList' }, reports.map((report) =>
+        : [
+          h('input', {
+            key: 'palette-search',
+            type: 'search', className: 'ts-input tsPaletteSearch', value: paletteQuery,
+            placeholder: T(t, 'dash.paletteSearchPlaceholder'),
+            'aria-label': T(t, 'dash.paletteSearchPlaceholder'),
+            onChange: (event) => setPaletteQuery(event.target.value),
+          }),
+          paletteReports.length === 0
+            ? h('div', { key: 'palette-empty', className: 'tsPaletteEmpty' },
+              h('p', null, T(t, 'dash.paletteNoMatch')),
+              h('button', { type: 'button', className: 'ts-btn ts-btnSmall', onClick: () => setPaletteQuery('') },
+                T(t, 'reports.filter.clear')))
+            : h('div', { key: 'palette-list', className: 'tsPaletteList' }, paletteReports.map((report) =>
           h('div', {
             key: report.id,
             className: 'tsPaletteItem',
@@ -694,7 +714,7 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
             type: 'button', className: 'ts-btn ts-btnSmall',
             onClick: () => addReport(report.id),
           }, h(Icon, { name: 'plus', size: 12 }), T(t, 'dash.addReport')),
-          ))),
+          )))],
     )
     : null
 
