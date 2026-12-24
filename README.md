@@ -59,8 +59,9 @@ node demo/seed.mjs                                 # 写入数据、校验行数
 也可以用命令行安装（`--profile` 换成你的 profile 名，如 `desktop` 或 `web`）：
 
 ```bash
+dsh plugin --profile web add dsh-database-studio                     # 从 npm 安装（web profile）
 dsh plugin --profile desktop add github:Ellisata/dsh-database-studio
-dsh plugin --profile desktop add dsh-database-studio   # 从 npm 安装
+dsh plugin --profile desktop add dsh-database-studio                 # 从 npm 安装（desktop profile）
 ```
 
 **方式二：下载 Release 包（无需 Node.js，可离线安装）**

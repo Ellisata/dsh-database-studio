@@ -59,8 +59,9 @@ In DSH open **Plugins > Add plugin** and enter the GitHub repository address `ht
 You can also install from the command line (replace `--profile` with your profile name, e.g. `desktop` or `web`):
 
 ```bash
+dsh plugin --profile web add dsh-database-studio                     # from npm (web profile)
 dsh plugin --profile desktop add github:Ellisata/dsh-database-studio
-dsh plugin --profile desktop add dsh-database-studio   # from npm
+dsh plugin --profile desktop add dsh-database-studio                 # from npm (desktop profile)
 ```
 
 **Option 2: Download the release zip (no Node.js needed, installs offline)**
