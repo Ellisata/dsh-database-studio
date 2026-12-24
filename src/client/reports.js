@@ -281,8 +281,7 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
     const connection = connectionById.get(connectionId)
     setAdvisorTables([])
     setAdvisorTableSearch('')
-    // TDengine connections are bound to one super table already named in the prompt.
-    if (!connection || connection.kind === 'tdengine') {
+    if (!connection) {
       setAdvisorTablesState(EMPTY_ADVISOR_TABLES)
       return
     }
@@ -303,6 +302,12 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
           tableCount,
           truncated: Boolean(result && result.truncated),
         })
+        // A TDengine connection's optional default super table starts selected.
+        const defaultTable = connection.kind === 'tdengine' ? (connection.superTable || '') : ''
+        if (defaultTable) {
+          const match = tables.find((name) => name.toLowerCase() === defaultTable.toLowerCase())
+          if (match) setAdvisorTables([match])
+        }
       })
       .catch((err) => {
         if (seq !== advisorTablesSeqRef.current || controller.signal.aborted || (err && err.name === 'AbortError')) return
@@ -349,7 +354,7 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
     if (!connection) { setAdvisorError(T(t, 'reports.emptyNoConn')); return }
     setAdvisorSending(true)
     setAdvisorError('')
-    const tableScope = connection.kind === 'tdengine' ? [] : advisorTableScope(advisorTables)
+    const tableScope = advisorTableScope(advisorTables)
     try {
       const result = await sendPromptToCurrentSession(advisorPrompt(connection, tableScope, advisorNote, t))
       if (result.ok) {
@@ -740,65 +745,66 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
 
   const advisorConnection = connectionById.get(advisorConnectionId) || null
   const advisorIsTdengine = advisorConnection ? advisorConnection.kind === 'tdengine' : false
+  const advisorDefaultTable = advisorIsTdengine && advisorConnection ? (advisorConnection.superTable || '') : ''
+  const advisorTablesLabel = T(t, advisorIsTdengine ? 'reports.advisor.tablesTd' : 'reports.advisor.tables')
   const advisorTableQuery = advisorTableSearch.trim().toLowerCase()
   const visibleAdvisorTables = advisorTableQuery === ''
     ? advisorTablesState.tables
     : advisorTablesState.tables.filter((name) => name.toLowerCase().includes(advisorTableQuery))
   const advisorTableLimitReached = advisorTables.length >= REPORT_ADVISOR_MAX_TABLES
-  const advisorTablePicker = advisorIsTdengine
-    ? (advisorConnection && advisorConnection.superTable
-      ? h('p', { className: 'ts-help' }, T(t, 'reports.advisor.superTableHint', { name: advisorConnection.superTable }))
-      : null)
-    : h('div', { className: 'tsAdvisorTables' },
-      h('div', { className: 'tsAdvisorTablesHead' },
-        h('div', { className: 'ts-label' }, T(t, 'reports.advisor.tables')),
-        advisorTables.length > 0
-          ? h('span', { className: 'tsAdvisorTablesCount' }, T(t, 'reports.advisor.tablesSelected', { count: advisorTables.length }))
-          : null,
-        advisorTables.length > 0
-          ? h('button', {
-            type: 'button', className: 'ts-btn ts-btnSmall',
-            onClick: () => setAdvisorTables([]), disabled: advisorSending,
-          }, T(t, 'reports.advisor.tablesClear'))
-          : null),
-      h('p', { className: 'ts-help' }, T(t, 'reports.advisor.tablesHelp', { max: REPORT_ADVISOR_MAX_TABLES })),
-      advisorTablesState.loading
-        ? h('div', { className: 'tsAdvisorTablesState', role: 'status' },
-          h(Spinner), h('span', null, T(t, 'reports.advisor.tablesLoading')))
-        : advisorTablesState.error
-          ? h('p', { className: 'ts-help tsDangerText' }, T(t, 'reports.advisor.tablesError', { message: advisorTablesState.error }))
-          : advisorTablesState.tables.length === 0
-            ? h('p', { className: 'ts-help' }, T(t, 'reports.advisor.tablesEmpty'))
-            : [
-              advisorTablesState.tables.length > REPORT_ADVISOR_MAX_TABLES
-                ? h('input', {
-                  key: 'search', type: 'search', className: 'ts-input tsAdvisorTablesSearch',
-                  value: advisorTableSearch, disabled: advisorSending,
-                  placeholder: T(t, 'reports.advisor.tablesSearch'),
-                  'aria-label': T(t, 'reports.advisor.tablesSearch'),
-                  onChange: (event) => setAdvisorTableSearch(event.target.value),
-                })
-                : null,
-              h('div', {
-                key: 'grid', className: 'ts-checkGrid tsAdvisorTablesGrid',
-                role: 'group', 'aria-label': T(t, 'reports.advisor.tables'),
-              },
-              visibleAdvisorTables.length === 0
-                ? h('p', { className: 'ts-help' }, T(t, 'reports.advisor.tablesNoMatch'))
-                : visibleAdvisorTables.map((name) => {
-                  const checked = advisorTables.includes(name)
-                  const disabled = advisorSending || (!checked && advisorTableLimitReached)
-                  return h('label', {
-                    key: name,
-                    className: cx('ts-checkPill', checked && 'ts-checkPillOn', !checked && advisorTableLimitReached && 'ts-checkPillDisabled'),
-                  },
-                  h('input', { type: 'checkbox', checked, disabled, onChange: () => toggleAdvisorTable(name) }),
-                  h('span', null, name))
-                })),
-              advisorTablesState.truncated
-                ? h('p', { key: 'truncated', className: 'ts-help' }, T(t, 'reports.advisor.tablesTruncated', { count: advisorTablesState.tableCount }))
-                : null,
-            ],
+  const advisorTablePicker = h('div', { className: 'tsAdvisorTables' },
+    h('div', { className: 'tsAdvisorTablesHead' },
+      h('div', { className: 'ts-label' }, advisorTablesLabel),
+      advisorTables.length > 0
+        ? h('span', { className: 'tsAdvisorTablesCount' }, T(t, 'reports.advisor.tablesSelected', { count: advisorTables.length }))
+        : null,
+      advisorTables.length > 0
+        ? h('button', {
+          type: 'button', className: 'ts-btn ts-btnSmall',
+          onClick: () => setAdvisorTables([]), disabled: advisorSending,
+        }, T(t, 'reports.advisor.tablesClear'))
+        : null),
+    advisorDefaultTable && !advisorTablesState.error
+      ? h('p', { className: 'ts-help' }, T(t, 'reports.advisor.superTableHint', { name: advisorDefaultTable }))
+      : null,
+    h('p', { className: 'ts-help' }, T(t, advisorIsTdengine ? 'reports.advisor.tablesHelpTd' : 'reports.advisor.tablesHelp', { max: REPORT_ADVISOR_MAX_TABLES })),
+    advisorTablesState.loading
+      ? h('div', { className: 'tsAdvisorTablesState', role: 'status' },
+        h(Spinner), h('span', null, T(t, 'reports.advisor.tablesLoading')))
+      : advisorTablesState.error
+        ? h('p', { className: 'ts-help tsDangerText' }, T(t, 'reports.advisor.tablesError', { message: advisorTablesState.error }))
+        : advisorTablesState.tables.length === 0
+          ? h('p', { className: 'ts-help' }, T(t, advisorIsTdengine ? 'reports.advisor.tablesEmptyTd' : 'reports.advisor.tablesEmpty'))
+          : [
+            advisorTablesState.tables.length > REPORT_ADVISOR_MAX_TABLES
+              ? h('input', {
+                key: 'search', type: 'search', className: 'ts-input tsAdvisorTablesSearch',
+                value: advisorTableSearch, disabled: advisorSending,
+                placeholder: T(t, 'reports.advisor.tablesSearch'),
+                'aria-label': T(t, 'reports.advisor.tablesSearch'),
+                onChange: (event) => setAdvisorTableSearch(event.target.value),
+              })
+              : null,
+            h('div', {
+              key: 'grid', className: 'ts-checkGrid tsAdvisorTablesGrid',
+              role: 'group', 'aria-label': advisorTablesLabel,
+            },
+            visibleAdvisorTables.length === 0
+              ? h('p', { className: 'ts-help' }, T(t, 'reports.advisor.tablesNoMatch'))
+              : visibleAdvisorTables.map((name) => {
+                const checked = advisorTables.includes(name)
+                const disabled = advisorSending || (!checked && advisorTableLimitReached)
+                return h('label', {
+                  key: name,
+                  className: cx('ts-checkPill', checked && 'ts-checkPillOn', !checked && advisorTableLimitReached && 'ts-checkPillDisabled'),
+                },
+                h('input', { type: 'checkbox', checked, disabled, onChange: () => toggleAdvisorTable(name) }),
+                h('span', null, name))
+              })),
+            advisorTablesState.truncated
+              ? h('p', { key: 'truncated', className: 'ts-help' }, T(t, 'reports.advisor.tablesTruncated', { count: advisorTablesState.tableCount }))
+              : null,
+          ],
     )
 
   return h('section', { className: 'tsSection' },

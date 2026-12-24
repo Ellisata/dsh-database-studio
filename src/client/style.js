@@ -175,6 +175,28 @@ export const CSS = `
 .tsModelDictCard { min-width: 0; }
 .tsModelSyncRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; min-width: 0; padding-top: 2px; }
 .tsModelSyncRow .ts-field { flex: 1 1 220px; }
+.tsModelColumnEditor { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 2px; }
+.tsModelColumnGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 14px; min-width: 0; }
+.tsModelColumnGrid .ts-field { min-width: 0; }
+.tsModelColumnActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.tsModelColumnActions .ts-help { flex: 1 1 220px; min-width: 0; }
+.tsModelManualBlock { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--ts-ui-border-l1); }
+.tsModelManualHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.tsModelManualButtons { display: flex; flex-wrap: wrap; gap: 6px; }
+.tsModelManualForm { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-base); }
+.tsModelManualFormTitle { margin: 0; font-size: 12.5px; line-height: 1.4; font-weight: 600; }
+.tsModelManualFormActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tsModelManualList { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tsModelManualGroup { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tsModelManualItem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--ts-ui-border-l1); border-radius: 8px; background: var(--ts-ui-bg-base); }
+.tsModelManualModelRow { border-color: var(--ts-ui-border-l2); }
+.tsModelManualChildren { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--ts-ui-border-l1); }
+.tsModelManualChild { background: color-mix(in srgb, var(--ts-ui-bg-base) 72%, transparent); }
+.tsModelManualInfo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.tsModelManualInfo strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.tsModelManualInfo .tsModelCode { display: inline; margin-top: 0; }
+.tsModelManualItemActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tsModelOriginBadge { margin-left: 4px; }
 .tsModelSourceCard .tsMetaGrid { min-height: 60px; }
 .tsModelSourceCard .ts-help { margin: 0; }
 /* Connection cards share the square report-card footprint so the grid reads as even tiles.

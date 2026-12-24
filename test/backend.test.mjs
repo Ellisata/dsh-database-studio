@@ -61,6 +61,14 @@ const td = await listen(async (req, res) => {
       tdResponse(res, { code: 0, rows: 1, column_meta: [['ok', 'INT', 4]], data: [[1]] })
       return
     }
+    if (body.trim() === 'SHOW STABLES') {
+      tdResponse(res, {
+        code: 0, rows: 2,
+        column_meta: [['name', 'VARCHAR', 64], ['created_time', 'TIMESTAMP', 8]],
+        data: [['meters', '2026-01-01T00:00:00.000Z'], ['meter_alarms', '2026-01-01T00:00:00.000Z']],
+      })
+      return
+    }
     if (body.includes('FROM meters')) {
       tdResponse(res, {
         code: 0, rows: 3,
@@ -128,10 +136,12 @@ test('connection address and SQL validation', () => {
   assert.match(validateReadOnlySql("SELECT 'delete drop table' AS text FROM meters", td), /SELECT/)
   assert.throws(() => validateReadOnlySql('DELETE FROM meters', td), /只读/)
   assert.throws(() => validateReadOnlySql('SELECT * FROM meters; DROP TABLE meters', td), /一条 SQL/)
-  assert.throws(() => validateReadOnlySql('SELECT * FROM other', td), /超级表/)
   assert.match(validateReadOnlySql('WITH x AS (SELECT voltage FROM meters) SELECT AVG(voltage) AS v FROM x', td), /^WITH/)
   assert.match(validateReadOnlySql('SELECT * FROM meters WHERE x = 1 -- delete\n', td), /-- delete/)
-  assert.throws(() => validateReadOnlySql('SELECT * FROM meters WHERE label = \'drop table x\'', { kind: 'tdengine', database: 'demo', superTable: 'other' }), /超级表/)
+  assert.match(validateReadOnlySql('SELECT * FROM meters WHERE label = \'drop table x\'', { kind: 'tdengine', database: 'demo', superTable: 'other' }), /drop table x/)
+  // TDengine connections are database-level: any super table in the database is in scope.
+  assert.match(validateReadOnlySql('SELECT * FROM other', td), /SELECT/)
+  assert.match(validateReadOnlySql('SELECT * FROM meter_alarms', { kind: 'tdengine', database: 'demo', superTable: '' }), /SELECT/)
   assert.match(validateReadOnlySql('SHOW TABLES', { kind: 'influxdb3', database: 'demo' }), /^SHOW/)
 })
 
@@ -154,19 +164,21 @@ test('save, inspect, and test TDengine connection without persisting secrets to 
   const tested = await service.testConnection({ id: tdConnection.id })
   assert.equal(tested.ok, true)
   assert.equal(tested.fieldCount, 3)
-  // The advisor scope picker lists no tables for TDengine: the super table is fixed.
-  const tdQueryCount = tdQueries.length
+  // The advisor scope picker lists the database's super tables for TDengine too.
   const tdTables = await service.rpc(RPC_ACTIONS.CONNECTIONS_TABLES, { connectionId: tdConnection.id })
   assert.deepEqual(tdTables, {
     connectionId: tdConnection.id, kind: 'tdengine', database: 'demo',
-    superTable: 'meters', tables: [], tableCount: 0, truncated: false,
+    superTable: 'meters', tables: ['meters', 'meter_alarms'], tableCount: 2, truncated: false,
   })
-  assert.equal(tdQueries.length, tdQueryCount)
+  assert.ok(tdQueries.includes('SHOW STABLES'))
   await assert.rejects(() => service.connectionTables({ connectionId: 'missing' }), /数据连接不存在/)
   await assert.rejects(() => service.connectionTables({}), /请选择数据连接/)
   const described = await service.describeForAgent(tdConnection.id)
   assert.deepEqual(described.columns.map((column) => column.name), ['ts', 'voltage', 'location'])
   assert.equal(described.columns[2].note, 'TAG')
+  const describedStable = await service.describeForAgent(tdConnection.id, 'meter_alarms')
+  assert.equal(describedStable.table, 'meter_alarms')
+  assert.deepEqual(describedStable.columns.map((column) => column.name), ['ts', 'voltage', 'location'])
 
   const result = await service.queryForAgent(tdConnection.id, 'SELECT ts, voltage FROM meters LIMIT 10', 2)
   assert.deepEqual(result.columns.map((column) => column.name), ['ts', 'voltage'])
@@ -175,8 +187,46 @@ test('save, inspect, and test TDengine connection without persisting secrets to 
   assert.equal(result.truncated, true)
   assert.match(tdQueries.at(-1), /LIMIT 3$/)
   await assert.rejects(() => service.queryForAgent(tdConnection.id, 'DELETE FROM meters'), /只读/)
-  await assert.rejects(() => service.queryForAgent(tdConnection.id, 'SELECT * FROM other'), /超级表/)
+  // Database-level connection: another super table is queryable, not rejected.
+  const otherStable = await service.queryForAgent(tdConnection.id, 'SELECT * FROM other', 5)
+  assert.equal(otherStable.rowCount, 0)
   assert.equal(tdQueries.some((sql) => sql.startsWith('DELETE')), false)
+})
+
+test('TDengine accepts a database-level connection without a default super table', async () => {
+  const describesBefore = tdQueries.filter((sql) => sql.startsWith('DESCRIBE')).length
+  const plain = await service.saveConnection({
+    name: '车间电表（无默认超级表）', kind: 'tdengine', url: td.url, database: 'demo',
+    username: 'root', password: 'td-secret',
+  })
+  assert.equal(plain.superTable, '')
+  const tested = await service.testConnection({ id: plain.id })
+  assert.equal(tested.ok, true)
+  assert.equal(tested.fieldCount, undefined)
+  assert.match(tested.message, /数据库「demo」可访问/)
+  assert.equal(tdQueries.filter((sql) => sql.startsWith('DESCRIBE')).length, describesBefore)
+
+  const listed = await service.describeForAgent(plain.id)
+  assert.deepEqual(listed.tables, ['meters', 'meter_alarms'])
+  assert.equal(listed.tableCount, 2)
+  assert.equal(listed.truncated, false)
+  const schema = await service.describeForAgent(plain.id, 'meter_alarms')
+  assert.equal(schema.table, 'meter_alarms')
+  assert.equal(schema.superTable, '')
+  assert.deepEqual(schema.columns.map((column) => column.name), ['ts', 'voltage', 'location'])
+
+  const tables = await service.connectionTables({ connectionId: plain.id })
+  assert.deepEqual(tables, {
+    connectionId: plain.id, kind: 'tdengine', database: 'demo', superTable: '',
+    tables: ['meters', 'meter_alarms'], tableCount: 2, truncated: false,
+  })
+  const result = await service.queryForAgent(plain.id, 'SELECT ts, voltage FROM meters', 5)
+  assert.equal(result.rowCount, 3)
+
+  const listedForAgent = await service.listConnectionsForAgent()
+  assert.equal(listedForAgent.connections.find((item) => item.id === plain.id).superTable, '')
+  await service.deleteConnection({ id: plain.id })
+  assert.equal((await service.state()).connections.length, 1)
 })
 
 test('duplicating a connection carries its credential without exposing it to the browser', async () => {
@@ -292,7 +342,7 @@ test('InfluxDB 3 schema, token auth, preview, and persistence', async () => {
   assert.deepEqual(tables.tables, ['cpu', 'memory'])
   const scopedTables = await service.rpc(RPC_ACTIONS.CONNECTIONS_TABLES, { connectionId: influxConnection.id })
   assert.deepEqual(scopedTables, {
-    connectionId: influxConnection.id, kind: 'influxdb3', database: 'metrics',
+    connectionId: influxConnection.id, kind: 'influxdb3', database: 'metrics', superTable: '',
     tables: ['cpu', 'memory'], tableCount: 2, truncated: false,
   })
   const schema = await service.describeForAgent(influxConnection.id, 'cpu')

@@ -40,7 +40,7 @@ node demo/seed.mjs
 | Connection type | InfluxDB 3 | TDengine 3.x |
 | Address | `http://127.0.0.1:8181` | `http://127.0.0.1:6041` |
 | Database | `demo` | `demo` |
-| Super table | — | `meters` |
+| Default super table (optional) | — | `meters` |
 | Username / password | — | `root` / `taosdata` |
 | Token | leave empty | — |
 
@@ -113,7 +113,7 @@ FROM meter_readings
 GROUP BY device_id
 ORDER BY device_id
 
--- TDengine 3.x (queries must reference the super table meters)
+-- TDengine 3.x (database-level connection; sample query uses the default super table meters)
 SELECT device_id, AVG(voltage) AS avg_voltage, MAX(power) AS max_power
 FROM meters
 GROUP BY device_id

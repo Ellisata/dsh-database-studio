@@ -56,7 +56,6 @@ export function connectionValidationError(draft, t) {
   if (!draft.name.trim()) return T(t, 'conn.validation.name')
   if (!draft.url.trim()) return T(t, 'conn.validation.url')
   if (!draft.database.trim()) return T(t, 'conn.validation.database')
-  if (draft.kind === 'tdengine' && !draft.superTable.trim()) return T(t, 'conn.validation.superTable')
   if (draft.kind === 'tdengine' && !draft.username.trim()) return T(t, 'conn.validation.username')
   return ''
 }

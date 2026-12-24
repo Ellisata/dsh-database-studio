@@ -40,7 +40,7 @@ node demo/seed.mjs
 | 连接类型 | InfluxDB 3 | TDengine 3.x |
 | 连接地址 | `http://127.0.0.1:8181` | `http://127.0.0.1:6041` |
 | 数据库 | `demo` | `demo` |
-| 超级表 | — | `meters` |
+| 默认超级表（可选） | — | `meters` |
 | 用户名 / 密码 | — | `root` / `taosdata` |
 | Token | 留空 | — |
 
@@ -113,7 +113,7 @@ FROM meter_readings
 GROUP BY device_id
 ORDER BY device_id
 
--- TDengine 3.x（查询须引用超级表 meters）
+-- TDengine 3.x（库级连接，示例查询默认超级表 meters）
 SELECT device_id, AVG(voltage) AS avg_voltage, MAX(power) AS max_power
 FROM meters
 GROUP BY device_id

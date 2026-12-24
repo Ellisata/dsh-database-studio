@@ -5,6 +5,7 @@
  */
 
 import { T } from './utils.js'
+import { mergeDictionaryEntries } from '../../shared/dictionary-entries.js'
 
 export const THING_MODEL_SCRIPT_EXAMPLE = [
   '{',
@@ -163,15 +164,98 @@ export function thingModelPreviewRows(thingModels, limit = 60) {
   return { rows, total }
 }
 
+export const DICTIONARY_DEFAULT_COLUMNS = Object.freeze({
+  model: 'thing_model_code',
+  property: 'property_code',
+})
+
+/** Text values for the dictionary column inputs; legacy entries use defaults. */
+export function dictionaryColumnsText(dictionary) {
+  const columns = dictionary && dictionary.columns && typeof dictionary.columns === 'object'
+    ? dictionary.columns : {}
+  const text = (value, fallback) => (Array.isArray(value) ? value.join(', ') : fallback)
+  return {
+    model: text(columns.model, DICTIONARY_DEFAULT_COLUMNS.model),
+    property: text(columns.property, DICTIONARY_DEFAULT_COLUMNS.property),
+  }
+}
+
+/** Split comma/newline separated column names, trimming and deduping case-insensitively. */
+export function parseDictionaryColumnNames(text) {
+  const names = []
+  const seen = new Set()
+  for (const part of String(text || '').split(/[\r\n,，]+/)) {
+    const name = part.trim()
+    if (!name) continue
+    const key = name.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    names.push(name)
+  }
+  return names
+}
+
+export function dictionaryColumnsPayload(text) {
+  const source = text && typeof text === 'object' ? text : {}
+  return {
+    model: parseDictionaryColumnNames(source.model),
+    property: parseDictionaryColumnNames(source.property),
+  }
+}
+
+export function dictionaryCounts(dictionary) {
+  const merged = mergeDictionaryEntries(dictionary)
+  return { models: merged.models.length, properties: merged.properties.length }
+}
+
+export function manualModelDraft(entry) {
+  return {
+    code: entry && typeof entry.code === 'string' ? entry.code : '',
+    name: entry && typeof entry.name === 'string' ? entry.name : '',
+  }
+}
+
+export function manualPropertyDraft(entry, modelCode = '') {
+  return {
+    modelCode: entry && typeof entry.modelCode === 'string' ? entry.modelCode : modelCode,
+    propertyCode: entry && typeof entry.propertyCode === 'string' ? entry.propertyCode : '',
+    name: entry && typeof entry.name === 'string' ? entry.name : '',
+    unit: entry && typeof entry.unit === 'string' ? entry.unit : '',
+    dataType: entry && typeof entry.dataType === 'string' ? entry.dataType : '',
+    accessMode: entry && typeof entry.accessMode === 'string' ? entry.accessMode : '',
+    description: entry && typeof entry.description === 'string' ? entry.description : '',
+  }
+}
+
+export function manualModelPayload(draft) {
+  const source = draft && typeof draft === 'object' ? draft : {}
+  return { code: String(source.code || ''), name: String(source.name || '') }
+}
+
+export function manualPropertyPayload(draft) {
+  const source = draft && typeof draft === 'object' ? draft : {}
+  const text = (value) => (value === undefined || value === null ? '' : String(value))
+  return {
+    modelCode: text(source.modelCode),
+    propertyCode: text(source.propertyCode),
+    name: text(source.name),
+    unit: text(source.unit),
+    dataType: text(source.dataType),
+    accessMode: text(source.accessMode),
+    description: text(source.description),
+  }
+}
+
 export function dictionaryPreviewRows(dictionary, limit = 240) {
+  const merged = mergeDictionaryEntries(dictionary)
   const byModel = new Map()
-  for (const property of dictionary.properties || []) {
+  for (const property of merged.properties) {
     if (!byModel.has(property.modelCode)) byModel.set(property.modelCode, [])
     byModel.get(property.modelCode).push(property)
   }
   const rows = []
   let truncated = false
-  for (const model of dictionary.models || []) {
+  for (const model of merged.models) {
     const properties = byModel.get(model.code) || []
     const added = properties.length > 0 ? properties : [null]
     for (const property of added) {

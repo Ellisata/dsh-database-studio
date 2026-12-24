@@ -29,10 +29,10 @@ const REPORT_ADVISOR_CONTENT = `# 报表推荐
 
 ## 1. 确定范围
 
-- 用户未指定连接时，调用 \`db_list_connections\`，列出 id、名称、引擎、库和 TDengine 超级表，让用户选择，不要自行假设。
+- 用户未指定连接时，调用 \`db_list_connections\`，列出 id、名称、引擎、库和 TDengine 可选的默认超级表，让用户选择，不要自行假设。
 - 用户在请求里已指定要分析的表（例如「只在以下表范围内分析和推荐：A、B」）时，直接把这些表名传进 \`db_describe\` 的 table 参数，不要再列举全库用户表，也不要再让用户选表；后续画像、验证和推荐都限定在这些表内，不推荐范围外的表。
 - 用户没有指定表时，调用 \`db_describe\` 获取字段：
-  - TDengine：每个连接只配置一个超级表，直接传 connectionId。
+  - TDengine：连接是库级连接，可选配置默认超级表。先不传 table：配置了默认超级表会直接返回它的字段；否则返回库中超级表列表，此时表很多就让用户选一张，或按主题挑 1–3 张候选，再传 table 获取字段。
   - InfluxDB 3：先不传 table 列出库中用户表；表很多时让用户选一张，或按主题挑 1–3 张候选，再传 table 获取字段。
 - 一次推荐最多分析 8 张表；用户指定的表超过 8 张时，先请用户缩小范围。
 - 记下时间列（TDengine 通常为 ts，InfluxDB 3 通常为 time）、数值列、tag/维度列、状态或告警类文本列。
@@ -87,7 +87,7 @@ const REPORT_ADVISOR_CONTENT = `# 报表推荐
 - SQL 能跑通；返回列名与 xField、yFields、seriesField、severityField、messageField、stateField 完全一致。
 - 返回行数大于 0；yFields 对应的值确实是数字；时间列有序。
 - 图例、坐标轴和悬停提示中的字段名应是可读中文别名；如果结果列名仍是原始字段或 \`cnt\`、\`avg_temp\` 之类的缩写，先用 \`AS\` 改成可读别名并同步字段映射，再重新验证。
-- TDengine 查询必须引用该连接配置的超级表；InfluxDB 3 使用 DataFusion SQL。
+- TDengine 连接按数据库连接，SQL 可引用库中任意超级表或子表（配置了默认超级表时优先使用它）；InfluxDB 3 使用 DataFusion SQL。
 - 验证失败就修正 SQL 重试，仍失败则放弃该候选，不要放进推荐列表。
 
 验证通过后，对每条候选调用 \`db_propose_report\`（传入 connectionId、name、description、sql、chartType 和字段映射；description 写 1–2 句推荐原因并引用观察到的证据），候选会出现在「数据库工作台 → 报表」页的「AI 推荐（待确认）」区域并显示真实图表预览；一次推荐最多提交 8 条。验证失败或返回 0 行的候选不要提交。

@@ -112,7 +112,9 @@ export function ConnectionsView({ data, onRefresh, t, setLeaveGuard }) {
         kind: 'ok',
         message: T(t, 'conn.testOk', { ms: result.latencyMs }),
         detail: draft.kind === 'tdengine'
-          ? T(t, 'conn.testDetailTd', { table: draft.superTable.trim(), fields: result.fieldCount })
+          ? (draft.superTable.trim()
+            ? T(t, 'conn.testDetailTd', { table: draft.superTable.trim(), fields: result.fieldCount })
+            : T(t, 'conn.testDetailTdDb', { database: draft.database.trim() }))
           : T(t, 'conn.testDetailInflux', { database: draft.database.trim() }),
       })
     } catch (err) {
@@ -168,7 +170,9 @@ export function ConnectionsView({ data, onRefresh, t, setLeaveGuard }) {
           state: 'ok',
           message: T(t, 'conn.testOk', { ms: result.latencyMs }),
           detail: connection && connection.kind === 'tdengine'
-            ? T(t, 'conn.testDetailTd', { table: connection.superTable, fields: result.fieldCount })
+            ? (connection.superTable
+              ? T(t, 'conn.testDetailTd', { table: connection.superTable, fields: result.fieldCount })
+              : T(t, 'conn.testDetailTdDb', { database: connection.database }))
             : T(t, 'conn.testDetailInflux', { database: connection ? connection.database : '' }),
         },
       }))
@@ -244,7 +248,7 @@ export function ConnectionsView({ data, onRefresh, t, setLeaveGuard }) {
               onChange: (event) => updateDraft({ database: event.target.value }),
             })),
           isTd
-            ? h(Field, { label: T(t, 'conn.field.superTable') + ' *', htmlFor: 'ts-conn-stable' },
+            ? h(Field, { label: T(t, 'conn.field.superTable'), htmlFor: 'ts-conn-stable', help: T(t, 'conn.field.superTableHelp') },
               h('input', {
                 id: 'ts-conn-stable', className: 'ts-input', type: 'text', value: draft.superTable, maxLength: 256,
                 placeholder: T(t, 'conn.field.superTablePlaceholder'), spellCheck: false, autoComplete: 'off',
@@ -378,7 +382,7 @@ export function ConnectionsView({ data, onRefresh, t, setLeaveGuard }) {
           ),
           h('dl', { className: 'tsMetaGrid' },
             h('div', null, h('dt', null, T(t, 'conn.meta.database')), h('dd', null, connection.database)),
-            isTd ? h('div', null, h('dt', null, T(t, 'conn.meta.superTable')), h('dd', null, connection.superTable)) : null,
+            isTd && connection.superTable ? h('div', null, h('dt', null, T(t, 'conn.meta.superTable')), h('dd', null, connection.superTable)) : null,
             isTd ? h('div', null, h('dt', null, T(t, 'conn.meta.username')), h('dd', null, connection.username)) : null,
             h('div', null, h('dt', null, isTd ? T(t, 'conn.field.password') : T(t, 'conn.field.token')),
               h('dd', { className: connection.hasSecret ? 'tsCredentialSaved' : 'tsCredentialEmpty' },

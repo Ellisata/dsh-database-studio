@@ -98,7 +98,7 @@ function renderStructured(value) {
 export function createTools(service) {
   const listConnectionsTool = {
     name: 'db_list_connections',
-    description: '列出已在「数据库工作台」配置的时序数据库连接。返回 connectionId、名称、引擎（tdengine / influxdb3）、数据库名称和 TDengine 超级表名称，不返回密码或 Token。查询数据前先调用它取得 connectionId。',
+    description: '列出已在「数据库工作台」配置的时序数据库连接。返回 connectionId、名称、引擎（tdengine / influxdb3）、数据库名称和 TDengine 可选的默认超级表名称，不返回密码或 Token。查询数据前先调用它取得 connectionId。',
     parameters: {
       type: 'object',
       properties: {},
@@ -142,12 +142,12 @@ export function createTools(service) {
 
   const describeTool = {
     name: 'db_describe',
-    description: '查看时序库表结构。TDengine 连接返回已配置超级表的字段与类型；InfluxDB 3 连接不传 table 时列出 iox 用户表，传 table 时返回该表的字段与类型。写 SQL 前先用它确认字段名。',
+    description: '查看时序库表结构。不传 table 时列出库中的表：TDengine 配置了默认超级表则返回它的字段，否则列出库中超级表；InfluxDB 3 列出 iox 用户表。传 table 时返回该表（TDengine 为超级表）的字段与类型。写 SQL 前先用它确认字段名。',
     parameters: {
       type: 'object',
       properties: {
         connectionId: { type: 'string', description: '由 db_list_connections 返回的连接 id。' },
-        table: { type: 'string', description: 'InfluxDB 3 的表名；TDengine 可省略（仅配置的超级表）。' },
+        table: { type: 'string', description: '要查看的表名：TDengine 为超级表名，InfluxDB 3 为用户表名。省略时 TDengine 优先描述默认超级表或列出超级表，InfluxDB 3 列出用户表。' },
       },
       required: ['connectionId'],
       additionalProperties: false,
@@ -181,7 +181,7 @@ export function createTools(service) {
 
   const queryTool = {
     name: 'db_query',
-    description: '对已配置的时序数据库执行一条只读 SQL 并返回列名、行数组、行数和耗时。一次仅允许 SELECT / WITH / SHOW / DESCRIBE 等只读语句，禁止写入和管理语句。TDengine 查询必须引用该连接配置的超级表；InfluxDB 3 使用 DataFusion SQL。请优先使用聚合、时间窗口和 LIMIT，默认只返回 100 行，最多 200 行。做图时让结果包含时间桶列和数值列；成功的查询可以用 db_save_report 保存为可拖拽的报表。',
+    description: '对已配置的时序数据库执行一条只读 SQL 并返回列名、行数组、行数和耗时。一次仅允许 SELECT / WITH / SHOW / DESCRIBE 等只读语句，禁止写入和管理语句。TDengine 连接按数据库连接，可查询库中任意超级表或子表（配置了默认超级表时优先使用它）；InfluxDB 3 使用 DataFusion SQL。请优先使用聚合、时间窗口和 LIMIT，默认只返回 100 行，最多 200 行。做图时让结果包含时间桶列和数值列；成功的查询可以用 db_save_report 保存为可拖拽的报表。',
     parameters: {
       type: 'object',
       properties: {

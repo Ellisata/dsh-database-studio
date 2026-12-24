@@ -11,12 +11,24 @@ each release, followed by English entries.
 ### 新增
 
 - **可复现演示环境**：新增 `demo/` 目录，包含 InfluxDB 3 Core / TDengine 3.x 的 Docker Compose、固定种子的智能电表演示数据脚本 `demo/seed.mjs`（4 台电表 × 7 天 = 8064 行读数 + 9 条告警，写入后校验行数并打印连接参数）、物模型演示接口 `demo/thing-model-server.mjs` 与演示说明；新增 `test/demo-seed.test.mjs` 确定性测试和 CI `demo-smoke` 作业。
+- **编码字典自定义翻译列名**：每个数据连接的编码字典支持自定义「模型编码列名」和「属性编码列名」（可填多个逗号或换行分隔的列名，留空可关闭该类列翻译，默认仍为 `thing_model_code` / `property_code`），通过新增的 `dictionaries.save` RPC 保存或随同步一并提交，再次同步会保留配置；字典不再绑定单一表结构，查询结果与图表按配置的列名解析中文名。
+- **编码字典手动条目**：除物模型接口同步外，每个数据连接的编码字典支持手动添加、编辑、删除模型和属性条目（`dictionaries.manual.save` / `dictionaries.manual.delete` RPC）；手动条目与同步条目分层存储并合并生效，同键时手动条目优先（标记「手动覆盖」），再次同步只替换同步部分并保留手动条目，删除手动覆盖恢复同步值；没有物模型源时也可只用手动配置，删除最后一个手动条目后空字典自动移除。
 - **README 首屏定位**：中英文 README 首屏新增与 `dsh-db-studio` 的对比表、「30 秒试一下」演示步骤和命令行安装方式。
+
+### 变更
+
+- **TDengine 改为库级连接 + 可选默认超级表**：连接不再必填超级表，可访问整个数据库中的任意超级表或子表，只读 SQL 预检不再要求查询必须引用某个超级表；`superTable` 变为可选的默认超级表，`db_describe` 不传 `table` 时优先描述默认超级表、否则列出库中超级表，`db_query`/报表可自由查询库中表。AI 推荐报表复用 InfluxDB 3 的多表挑选体验：通过 `connections.tables` RPC 列出 TDengine 库中的超级表（`SHOW STABLES`），可多选最多 8 张限定分析范围，配置了默认超级表时默认勾选它。
 
 ### Added
 
 - **Reproducible demo environment**: new `demo/` directory with a Docker Compose file for InfluxDB 3 Core / TDengine 3.x, the fixed-seed smart-meter dataset script `demo/seed.mjs` (4 meters × 7 days = 8064 readings + 9 alarms; verifies row counts and prints connection values), the mock thing-model endpoint `demo/thing-model-server.mjs` and demo docs; plus the deterministic `test/demo-seed.test.mjs` test and a CI `demo-smoke` job.
+- **Custom translation columns for code dictionaries**: each connection's code dictionary supports custom "Model code columns" and "Property code columns" (comma- or newline-separated lists; leave blank to disable that column type; defaults remain `thing_model_code` / `property_code`). They are saved through the new `dictionaries.save` RPC or together with a sync, and resync preserves them. Query results and charts resolve Chinese names from the configured column names, so dictionaries are no longer tied to one table schema.
+- **Manual dictionary entries**: besides thing-model API sync, each connection's code dictionary supports manually adding, editing and deleting model and property entries (`dictionaries.manual.save` / `dictionaries.manual.delete` RPC). Manual and synced entries are stored in separate layers and merged; on the same key the manual entry wins (marked "Manual override"), resyncing replaces only the synced layer and keeps manual entries, and deleting an override restores the synced value. A dictionary can also be built purely manually without a thing-model source; deleting its last manual entry removes the empty dictionary.
 - **README first-screen positioning**: both READMEs now open with a comparison against `dsh-db-studio`, a "Try it in 30 seconds" demo walkthrough, and command-line install commands.
+
+### Changed
+
+- **TDengine is now a database-level connection with an optional default super table**: the super table is no longer required; a connection can query any super table or child table in the database, and the read-only SQL pre-check no longer requires queries to reference one super table. `superTable` becomes an optional default super table; `db_describe` without `table` describes the default super table when configured and otherwise lists the database's super tables, while `db_query` and reports may query any table in the database. AI report suggestions reuse the InfluxDB 3 multi-table picker: the `connections.tables` RPC lists TDengine super tables (`SHOW STABLES`), up to 8 can be selected to scope analysis, and a configured default super table starts selected.
 
 ## [0.1.1] - 2026-12-22
 

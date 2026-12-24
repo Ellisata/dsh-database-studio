@@ -17,7 +17,15 @@ import {
   toggleYFieldSelection,
 } from '../src/client/report-logic.js'
 import {
+  dictionaryColumnsPayload,
+  dictionaryColumnsText,
+  dictionaryCounts,
   dictionaryPreviewRows,
+  manualModelDraft,
+  manualModelPayload,
+  manualPropertyDraft,
+  manualPropertyPayload,
+  parseDictionaryColumnNames,
   thingModelPreviewRows,
   thingSourceDraft,
   thingSourceDraftFrom,
@@ -44,11 +52,13 @@ test('connection drafts, validation and payloads follow the form rules', () => {
   assert.equal(connectionValidationError({ ...base, name: 'n', url: 'u' }, t), en['conn.validation.database'])
   assert.equal(
     connectionValidationError({ ...base, name: 'n', url: 'u', database: 'd' }, t),
-    en['conn.validation.superTable'],
+    en['conn.validation.username'],
   )
+  // The TDengine default super table is optional: only the username is required.
   const td = { ...base, name: 'n', url: 'u', database: 'd', superTable: 'meters' }
   assert.equal(connectionValidationError(td, t), en['conn.validation.username'])
   assert.equal(connectionValidationError({ ...td, username: 'root' }, t), '')
+  assert.equal(connectionValidationError({ ...base, name: 'n', url: 'u', database: 'd', username: 'root' }, t), '')
   assert.equal(
     connectionValidationError({ ...base, name: 'n', url: 'u', database: 'd', kind: 'influxdb3' }, t),
     '',
@@ -149,6 +159,23 @@ test('report field toggling and dashboard usage counting stay pure', () => {
   assert.deepEqual(reportUsageFor(dashboards, 'missing'), { dashboards: 0, widgets: 0 })
 })
 
+test('dictionary column drafts parse comma and newline separated names', () => {
+  assert.deepEqual(dictionaryColumnsText(null), {
+    model: 'thing_model_code', property: 'property_code',
+  })
+  assert.deepEqual(dictionaryColumnsText({ columns: { model: ['model_key', 'MODEL'], property: [] } }), {
+    model: 'model_key, MODEL', property: '',
+  })
+  assert.deepEqual(parseDictionaryColumnNames('model_a, MODEL_A\nparam_code，prop_b'), [
+    'model_a', 'param_code', 'prop_b',
+  ])
+  assert.deepEqual(dictionaryColumnsPayload({
+    model: 'model_a, model_b\nMODEL_A', property: ' ',
+  }), {
+    model: ['model_a', 'model_b'], property: [],
+  })
+})
+
 test('thing-model source drafts, payloads and previews stay pure', () => {
   const draft = thingSourceDraft()
   assert.equal(draft.authHeaderName, 'X-API-Key')
@@ -193,6 +220,38 @@ test('thing-model source drafts, payloads and previews stay pure', () => {
   }, 1)
   assert.equal(dictionary.truncated, true)
   assert.equal(dictionary.rows.length, 1)
+
+  const merged = {
+    models: [{ code: 'M1', name: '模型一' }],
+    properties: [
+      { modelCode: 'M1', propertyCode: 'P1', name: '属性一' },
+      { modelCode: 'M1', propertyCode: 'P2', name: '属性二' },
+    ],
+    manual: {
+      models: [{ code: 'M1', name: '模型一（手动）' }, { code: 'M2', name: '模型二' }],
+      properties: [{ modelCode: 'M1', propertyCode: 'P1', name: '属性一（手动）' }],
+    },
+  }
+  assert.deepEqual(dictionaryCounts(merged), { models: 2, properties: 2 })
+  const mergedPreview = dictionaryPreviewRows(merged)
+  assert.equal(mergedPreview.rows[0].model.name, '模型一（手动）')
+  assert.equal(mergedPreview.rows[0].model.origin, 'manual')
+  assert.equal(mergedPreview.rows[0].model.overridesSync, true)
+  assert.equal(mergedPreview.rows[0].property.name, '属性一（手动）')
+  assert.equal(mergedPreview.rows[0].property.overridesSync, true)
+  assert.equal(mergedPreview.rows[1].property.origin, 'sync')
+  assert.equal(mergedPreview.rows[2].model.code, 'M2')
+  assert.equal(mergedPreview.rows[2].property, null)
+
+  assert.deepEqual(manualModelDraft({ code: 'M9', name: '九号' }), { code: 'M9', name: '九号' })
+  assert.deepEqual(manualModelPayload({ code: ' M9 ', name: '九号' }), { code: ' M9 ', name: '九号' })
+  const propertyDraft = manualPropertyDraft(null, 'M1')
+  assert.equal(propertyDraft.modelCode, 'M1')
+  assert.equal(propertyDraft.propertyCode, '')
+  assert.deepEqual(manualPropertyPayload({ ...propertyDraft, propertyCode: 'P9', name: '压力' }), {
+    modelCode: 'M1', propertyCode: 'P9', name: '压力',
+    unit: '', dataType: '', accessMode: '', description: '',
+  })
 })
 
 test('report search matches fields, ANDs tokens, applies facets and sorts', () => {

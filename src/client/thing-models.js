@@ -4,6 +4,7 @@
  */
 
 import { RPC_ACTIONS } from '../../shared/rpc-actions.js'
+import { mergeDictionaryEntries } from '../../shared/dictionary-entries.js'
 import { React, h, useState, useEffect, useRef } from './runtime.js'
 import { T, errorMessage, nextCopyName } from './utils.js'
 import { callApi } from './api.js'
@@ -12,13 +13,23 @@ import { useLeaveGuard } from './use-leave-guard.js'
 import {
   THING_MODEL_MAPPING_FIELDS,
   THING_MODEL_SCRIPT_EXAMPLE,
+  dictionaryColumnsPayload,
+  dictionaryColumnsText,
   dictionaryPreviewRows,
+  manualModelDraft,
+  manualModelPayload,
+  manualPropertyDraft,
+  manualPropertyPayload,
   thingModelPreviewRows,
   thingSourceDraft,
   thingSourceDraftFrom,
   thingSourcePayload,
 } from './thing-model-logic.js'
 import { Icon, Spinner, Banner, EmptyState, Field } from './ui.js'
+
+function manualPropertyKey(entry) {
+  return JSON.stringify([String(entry?.modelCode ?? ''), String(entry?.propertyCode ?? '')])
+}
 
 export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
   const sources = Array.isArray(data.thingSources) ? data.thingSources : []
@@ -39,6 +50,11 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
   const [showKey, setShowKey] = useState(false)
   const [syncChoices, setSyncChoices] = useState({})
   const [syncingId, setSyncingId] = useState(null)
+  const [columnDrafts, setColumnDrafts] = useState({})
+  const [savingColumnsId, setSavingColumnsId] = useState(null)
+  const [manualEditor, setManualEditor] = useState(null)
+  const [savingManual, setSavingManual] = useState(false)
+  const [deletingManual, setDeletingManual] = useState(null)
   const [expandedDicts, setExpandedDicts] = useState({})
   const dirty = mode === 'form' && JSON.stringify(draft) !== baselineRef.current
 
@@ -185,6 +201,26 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
     setError('')
     try { await onRefresh() } catch (err) { setError(errorMessage(err)) } finally { setRefreshing(false) }
   }
+  const columnChoiceFor = (connection, dictionary) => columnDrafts[connection.id]
+    || dictionaryColumnsText(dictionary)
+  const updateColumnDraft = (connection, dictionary, key, value) => {
+    setColumnDrafts((previous) => ({
+      ...previous,
+      [connection.id]: {
+        ...columnChoiceFor(connection, dictionary),
+        ...(previous[connection.id] || {}),
+        [key]: value,
+      },
+    }))
+  }
+  const clearColumnDraft = (connectionId) => {
+    setColumnDrafts((previous) => {
+      if (!(connectionId in previous)) return previous
+      const next = { ...previous }
+      delete next[connectionId]
+      return next
+    })
+  }
   const syncDictionary = async (connection) => {
     const dictionary = dictionaries.find((item) => item.connectionId === connection.id)
     const sourceId = syncChoices[connection.id]
@@ -205,7 +241,12 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
     setError('')
     setFlash('')
     try {
-      const result = await callApi(RPC_ACTIONS.THING_SOURCES_SYNC, { sourceId, connectionId: connection.id })
+      const result = await callApi(RPC_ACTIONS.THING_SOURCES_SYNC, {
+        sourceId,
+        connectionId: connection.id,
+        columns: dictionaryColumnsPayload(columnChoiceFor(connection, dictionary)),
+      })
+      clearColumnDraft(connection.id)
       setFlash(T(t, 'tm.dict.syncDone', {
         models: result.modelCount, properties: result.propertyCount, connection: connection.name,
       }))
@@ -216,15 +257,100 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
       setSyncingId(null)
     }
   }
+  const saveDictionaryColumns = async (connection, dictionary) => {
+    setSavingColumnsId(connection.id)
+    setError('')
+    setFlash('')
+    try {
+      await callApi(RPC_ACTIONS.DICTIONARIES_SAVE, {
+        connectionId: connection.id,
+        columns: dictionaryColumnsPayload(columnChoiceFor(connection, dictionary)),
+      })
+      clearColumnDraft(connection.id)
+      setFlash(T(t, 'tm.dict.columnsSaved', { connection: connection.name }))
+      await onRefresh().catch(() => {})
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSavingColumnsId(null)
+    }
+  }
   const clearDictionary = async (connection) => {
     if (!confirmDialog(T(t, 'tm.dict.confirmClear', { connection: connection.name }))) return
     setError('')
     try {
       await callApi(RPC_ACTIONS.DICTIONARIES_DELETE, { connectionId: connection.id })
+      if (manualEditor && manualEditor.connectionId === connection.id) setManualEditor(null)
       setFlash(T(t, 'tm.dict.cleared', { connection: connection.name }))
       await onRefresh().catch(() => {})
     } catch (err) {
       setError(errorMessage(err))
+    }
+  }
+  const openManualModel = (connection, entry) => {
+    setError('')
+    setManualEditor({
+      connectionId: connection.id,
+      kind: 'model',
+      original: entry ? { code: entry.code } : null,
+      draft: manualModelDraft(entry),
+    })
+  }
+  const openManualProperty = (connection, entry, modelCode) => {
+    setError('')
+    setManualEditor({
+      connectionId: connection.id,
+      kind: 'property',
+      original: entry ? { modelCode: entry.modelCode, propertyCode: entry.propertyCode } : null,
+      draft: manualPropertyDraft(entry, modelCode || ''),
+    })
+  }
+  const updateManualDraft = (key, value) => {
+    setManualEditor((previous) => (previous
+      ? { ...previous, draft: { ...previous.draft, [key]: value } }
+      : previous))
+  }
+  const closeManualEditor = () => setManualEditor(null)
+  const saveManualEntry = async (event, connection) => {
+    if (event && event.preventDefault) event.preventDefault()
+    if (!manualEditor) return
+    setSavingManual(true)
+    setError('')
+    setFlash('')
+    try {
+      const kind = manualEditor.kind
+      await callApi(RPC_ACTIONS.DICTIONARIES_MANUAL_SAVE, {
+        connectionId: connection.id,
+        kind,
+        entry: kind === 'model'
+          ? manualModelPayload(manualEditor.draft)
+          : manualPropertyPayload(manualEditor.draft),
+        ...(manualEditor.original ? { original: manualEditor.original } : {}),
+      })
+      setManualEditor(null)
+      setFlash(T(t, 'tm.dict.manualSaved', { connection: connection.name }))
+      await onRefresh().catch(() => {})
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSavingManual(false)
+    }
+  }
+  const deleteManualEntry = async (connection, kind, payload, label) => {
+    if (!confirmDialog(T(t, 'tm.dict.manualDeleteConfirm', { connection: connection.name, name: label }))) return
+    const key = `${connection.id}:${kind}:${JSON.stringify(payload)}`
+    setDeletingManual(key)
+    setError('')
+    setFlash('')
+    try {
+      await callApi(RPC_ACTIONS.DICTIONARIES_MANUAL_DELETE, { connectionId: connection.id, kind, ...payload })
+      if (manualEditor && manualEditor.connectionId === connection.id) setManualEditor(null)
+      setFlash(T(t, 'tm.dict.manualDeleted', { connection: connection.name }))
+      await onRefresh().catch(() => {})
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setDeletingManual(null)
     }
   }
 
@@ -617,20 +743,33 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
       connections.length === 0
         ? h('div', { className: 'tsStaleNote', role: 'status' },
           h(Icon, { name: 'database', size: 13 }), T(t, 'tm.dict.connectionEmpty'))
-        : sources.length === 0
-          ? h('p', { className: 'ts-help' }, T(t, 'tm.dict.noSources'))
-          : null,
+        : null,
       connections.length > 0
         ? h('div', { className: 'tsModelDictGrid' }, connections.map((connection) => {
           const dictionary = dictionaries.find((item) => item.connectionId === connection.id)
+          const merged = mergeDictionaryEntries(dictionary)
+          const manual = dictionary && dictionary.manual && typeof dictionary.manual === 'object'
+            ? dictionary.manual : {}
+          const manualProperties = Array.isArray(manual.properties) ? manual.properties : []
+          const syncedPropertyKeys = new Set((dictionary?.properties || []).map((property) => manualPropertyKey(property)))
+          const manualEditorHere = manualEditor && manualEditor.connectionId === connection.id ? manualEditor : null
           const expanded = Boolean(expandedDicts[connection.id])
-          const sourceExists = dictionary && sources.some((source) => source.id === dictionary.sourceId)
+          const sourceExists = dictionary && dictionary.sourceId
+            && sources.some((source) => source.id === dictionary.sourceId)
           const choice = syncChoices[connection.id]
             || (dictionary && sources.some((source) => source.id === dictionary.sourceId) ? dictionary.sourceId : '')
             || (sources[0] ? sources[0].id : '')
           const preview = expanded && dictionary
             ? dictionaryPreviewRows(dictionary, 240)
             : null
+          const columnChoice = columnChoiceFor(connection, dictionary)
+          const manualPropertiesByModel = new Map()
+          for (const property of manualProperties) {
+            if (!manualPropertiesByModel.has(property.modelCode)) manualPropertiesByModel.set(property.modelCode, [])
+            manualPropertiesByModel.get(property.modelCode).push(property)
+          }
+          const orphanManualProperties = manualProperties.filter((property) =>
+            !merged.models.some((model) => model.code === property.modelCode))
           return h('article', { key: connection.id, className: 'tsCard tsModelDictCard' },
             h('div', { className: 'tsCardTop' },
               h('div', { className: 'tsCardTitleWrap' },
@@ -639,10 +778,12 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
                   h('span', { className: 'tsBadge' }, connection.database)),
                 dictionary
                   ? h('p', { className: 'tsCardDesc' },
-                    T(t, 'tm.dict.sourceValue', {
-                      source: dictionary.sourceName || T(t, 'unknown'),
-                      status: sourceExists ? '' : ` · ${T(t, 'tm.dict.sourceMissing')}`,
-                    }))
+                    dictionary.sourceId || dictionary.sourceName
+                      ? T(t, 'tm.dict.sourceValue', {
+                        source: dictionary.sourceName || T(t, 'unknown'),
+                        status: sourceExists ? '' : ` · ${T(t, 'tm.dict.sourceMissing')}`,
+                      })
+                      : T(t, 'tm.dict.manualOnly'))
                   : h('p', { className: 'tsCardDesc' }, T(t, 'tm.dict.empty'))),
               dictionary ? h('div', { className: 'tsCardActions' },
                 h('button', {
@@ -656,10 +797,12 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
             ),
             dictionary
               ? h('dl', { className: 'tsMetaGrid' },
-                h('div', null, h('dt', null, T(t, 'tm.dict.modelCount')), h('dd', null, (dictionary.models || []).length)),
-                h('div', null, h('dt', null, T(t, 'tm.dict.propertyCount')), h('dd', null, (dictionary.properties || []).length)),
-                h('div', null, h('dt', null, T(t, 'tm.dict.syncedAt')),
-                  h('dd', null, new Date(dictionary.syncedAt).toLocaleString()))) : null,
+                h('div', null, h('dt', null, T(t, 'tm.dict.modelCount')), h('dd', null, merged.models.length)),
+                h('div', null, h('dt', null, T(t, 'tm.dict.propertyCount')), h('dd', null, merged.properties.length)),
+                dictionary.syncedAt
+                  ? h('div', null, h('dt', null, T(t, 'tm.dict.syncedAt')),
+                    h('dd', null, new Date(dictionary.syncedAt).toLocaleString()))
+                  : null) : null,
             sources.length > 0
               ? h('div', { className: 'tsModelSyncRow' },
                 h(Field, { label: T(t, 'tm.dict.syncSource'), htmlFor: `ts-tm-sync-${connection.id}` },
@@ -672,6 +815,204 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
                   onClick: () => syncDictionary(connection),
                 }, syncingId === connection.id ? h(Spinner) : h(Icon, { name: 'refresh', size: 14 }),
                 T(t, syncingId === connection.id ? 'tm.dict.syncing' : 'tm.dict.sync'))) : null,
+            h('div', { className: 'tsModelColumnEditor' },
+              h('div', { className: 'tsModelColumnGrid' },
+                h(Field, {
+                  label: T(t, 'tm.dict.modelColumns'), htmlFor: `ts-tm-dict-model-${connection.id}`,
+                }, h('input', {
+                  id: `ts-tm-dict-model-${connection.id}`, className: 'ts-input', type: 'text',
+                  value: columnChoice.model, placeholder: 'thing_model_code', spellCheck: false, autoComplete: 'off',
+                  onChange: (event) => updateColumnDraft(connection, dictionary, 'model', event.target.value),
+                })),
+                h(Field, {
+                  label: T(t, 'tm.dict.propertyColumns'), htmlFor: `ts-tm-dict-property-${connection.id}`,
+                }, h('input', {
+                  id: `ts-tm-dict-property-${connection.id}`, className: 'ts-input', type: 'text',
+                  value: columnChoice.property, placeholder: 'property_code', spellCheck: false, autoComplete: 'off',
+                  onChange: (event) => updateColumnDraft(connection, dictionary, 'property', event.target.value),
+                }))),
+              h('div', { className: 'tsModelColumnActions' },
+                h('p', { className: 'ts-help' }, T(t, 'tm.dict.columnsHelp')),
+                dictionary ? h('button', {
+                  type: 'button', className: 'ts-btn ts-btnSmall', disabled: savingColumnsId === connection.id,
+                  onClick: () => saveDictionaryColumns(connection, dictionary),
+                }, savingColumnsId === connection.id ? h(Spinner) : h(Icon, { name: 'check', size: 14 }),
+                T(t, savingColumnsId === connection.id ? 'tm.dict.savingColumns' : 'tm.dict.saveColumns')) : null)),
+            h('div', { className: 'tsModelManualBlock' },
+              h('div', { className: 'tsModelManualHead' },
+                h('h5', { className: 'tsModelPreviewTitle' }, T(t, 'tm.dict.manualTitle')),
+                h('div', { className: 'tsModelManualButtons' },
+                  h('button', {
+                    type: 'button', className: 'ts-btn ts-btnSmall',
+                    onClick: () => openManualModel(connection, null),
+                  }, h(Icon, { name: 'plus', size: 13 }), T(t, 'tm.dict.addManualModel')))),
+              manualEditorHere
+                ? h('form', {
+                  className: 'tsModelManualForm',
+                  onSubmit: (event) => saveManualEntry(event, connection),
+                  noValidate: true,
+                },
+                h('h6', { className: 'tsModelManualFormTitle' },
+                  T(t, manualEditorHere.kind === 'model'
+                    ? (manualEditorHere.original ? 'tm.dict.manualEditModelTitle' : 'tm.dict.manualAddModelTitle')
+                    : (manualEditorHere.original ? 'tm.dict.manualEditPropertyTitle' : 'tm.dict.manualAddPropertyTitle'))),
+                manualEditorHere.kind === 'model'
+                  ? h('div', { className: 'tsModelColumnGrid' },
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualModelCode') + ' *', htmlFor: `ts-tm-manual-model-code-${connection.id}`,
+                    }, h('input', {
+                      id: `ts-tm-manual-model-code-${connection.id}`, className: 'ts-input', type: 'text',
+                      value: manualEditorHere.draft.code, maxLength: 256, spellCheck: false, autoComplete: 'off',
+                      onChange: (event) => updateManualDraft('code', event.target.value),
+                    })),
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualModelName') + ' *', htmlFor: `ts-tm-manual-model-name-${connection.id}`,
+                    }, h('input', {
+                      id: `ts-tm-manual-model-name-${connection.id}`, className: 'ts-input', type: 'text',
+                      value: manualEditorHere.draft.name, maxLength: 500, spellCheck: false, autoComplete: 'off',
+                      onChange: (event) => updateManualDraft('name', event.target.value),
+                    })))
+                  : h('div', { className: 'tsModelMapGrid' },
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualPropertyModel') + ' *', htmlFor: `ts-tm-manual-prop-model-${connection.id}`,
+                    }, h('select', {
+                      id: `ts-tm-manual-prop-model-${connection.id}`, className: 'ts-input ts-select',
+                      value: manualEditorHere.draft.modelCode,
+                      onChange: (event) => updateManualDraft('modelCode', event.target.value),
+                    }, merged.models.map((model) => h('option', { key: model.code, value: model.code },
+                      `${model.name} (${model.code})`)))),
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualPropertyCode') + ' *', htmlFor: `ts-tm-manual-prop-code-${connection.id}`,
+                    }, h('input', {
+                      id: `ts-tm-manual-prop-code-${connection.id}`, className: 'ts-input', type: 'text',
+                      value: manualEditorHere.draft.propertyCode, maxLength: 256, spellCheck: false, autoComplete: 'off',
+                      onChange: (event) => updateManualDraft('propertyCode', event.target.value),
+                    })),
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualPropertyName') + ' *', htmlFor: `ts-tm-manual-prop-name-${connection.id}`,
+                    }, h('input', {
+                      id: `ts-tm-manual-prop-name-${connection.id}`, className: 'ts-input', type: 'text',
+                      value: manualEditorHere.draft.name, maxLength: 500,
+                      onChange: (event) => updateManualDraft('name', event.target.value),
+                    })),
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualUnit'), htmlFor: `ts-tm-manual-prop-unit-${connection.id}`,
+                    }, h('input', {
+                      id: `ts-tm-manual-prop-unit-${connection.id}`, className: 'ts-input', type: 'text',
+                      value: manualEditorHere.draft.unit, maxLength: 100, spellCheck: false, autoComplete: 'off',
+                      onChange: (event) => updateManualDraft('unit', event.target.value),
+                    })),
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualDataType'), htmlFor: `ts-tm-manual-prop-datatype-${connection.id}`,
+                    }, h('input', {
+                      id: `ts-tm-manual-prop-datatype-${connection.id}`, className: 'ts-input', type: 'text',
+                      value: manualEditorHere.draft.dataType, maxLength: 100, spellCheck: false, autoComplete: 'off',
+                      onChange: (event) => updateManualDraft('dataType', event.target.value),
+                    })),
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualAccessMode'), htmlFor: `ts-tm-manual-prop-access-${connection.id}`,
+                    }, h('input', {
+                      id: `ts-tm-manual-prop-access-${connection.id}`, className: 'ts-input', type: 'text',
+                      value: manualEditorHere.draft.accessMode, maxLength: 100, spellCheck: false, autoComplete: 'off',
+                      onChange: (event) => updateManualDraft('accessMode', event.target.value),
+                    })),
+                    h(Field, {
+                      label: T(t, 'tm.dict.manualDescription'), htmlFor: `ts-tm-manual-prop-desc-${connection.id}`,
+                    }, h('input', {
+                      id: `ts-tm-manual-prop-desc-${connection.id}`, className: 'ts-input', type: 'text',
+                      value: manualEditorHere.draft.description, maxLength: 1000,
+                      onChange: (event) => updateManualDraft('description', event.target.value),
+                    }))),
+                h('div', { className: 'tsModelManualFormActions' },
+                  h('button', {
+                    type: 'submit', className: 'ts-btn ts-btnPrimary ts-btnSmall', disabled: savingManual,
+                  }, savingManual ? h(Spinner) : h(Icon, { name: 'check', size: 14 }),
+                  T(t, savingManual ? 'tm.dict.savingManual' : 'save')),
+                  h('button', {
+                    type: 'button', className: 'ts-btn ts-btnSmall', onClick: closeManualEditor,
+                  }, T(t, 'cancel'))))
+                : null,
+              merged.models.length === 0 && manualProperties.length === 0
+                ? h('p', { className: 'ts-help' }, T(t, 'tm.dict.manualEmpty'))
+                : h('div', { className: 'tsModelManualList' },
+                  merged.models.map((model) => {
+                    const modelProperties = manualPropertiesByModel.get(model.code) || []
+                    return h('div', { key: `model:${model.code}`, className: 'tsModelManualGroup' },
+                      h('div', { className: 'tsModelManualItem tsModelManualModelRow' },
+                        h('div', { className: 'tsModelManualInfo' },
+                          h('strong', null, model.name),
+                          h('span', { className: 'tsModelCode' }, model.code),
+                          model.origin === 'manual'
+                            ? h('span', { className: 'tsBadge' },
+                              T(t, model.overridesSync ? 'tm.dict.originOverride' : 'tm.dict.originManual'))
+                            : null),
+                        h('div', { className: 'tsModelManualItemActions' },
+                          h('button', {
+                            type: 'button', className: 'ts-btn ts-btnSmall',
+                            onClick: () => openManualProperty(connection, null, model.code),
+                          }, h(Icon, { name: 'plus', size: 13 }), T(t, 'tm.dict.addManualProperty')),
+                          model.origin === 'manual'
+                            ? h(React.Fragment, null,
+                              h('button', {
+                                type: 'button', className: 'ts-btn ts-btnSmall',
+                                onClick: () => openManualModel(connection, model),
+                              }, T(t, 'edit')),
+                              h('button', {
+                                type: 'button', className: 'ts-btn ts-btnSmall ts-btnDanger',
+                                disabled: deletingManual === `${connection.id}:model:${JSON.stringify({ code: model.code })}`,
+                                onClick: () => deleteManualEntry(connection, 'model', { code: model.code }, model.name),
+                              }, T(t, 'delete')))
+                            : null)),
+                      modelProperties.length > 0
+                        ? h('div', { className: 'tsModelManualChildren' }, modelProperties.map((property) => h('div', {
+                          key: `property:${manualPropertyKey(property)}`,
+                          className: 'tsModelManualItem tsModelManualChild',
+                        },
+                        h('div', { className: 'tsModelManualInfo' },
+                          h('strong', null, property.name),
+                          h('span', { className: 'tsModelCode' }, property.propertyCode),
+                          h('span', { className: 'tsBadge' },
+                            T(t, syncedPropertyKeys.has(manualPropertyKey(property))
+                              ? 'tm.dict.originOverride'
+                              : 'tm.dict.originManual'))),
+                        h('div', { className: 'tsModelManualItemActions' },
+                          h('button', {
+                            type: 'button', className: 'ts-btn ts-btnSmall',
+                            onClick: () => openManualProperty(connection, property, property.modelCode),
+                          }, T(t, 'edit')),
+                          h('button', {
+                            type: 'button', className: 'ts-btn ts-btnSmall ts-btnDanger',
+                            disabled: deletingManual === `${connection.id}:property:${JSON.stringify({
+                              modelCode: property.modelCode, propertyCode: property.propertyCode,
+                            })}`,
+                            onClick: () => deleteManualEntry(connection, 'property', {
+                              modelCode: property.modelCode, propertyCode: property.propertyCode,
+                            }, property.name),
+                          }, T(t, 'delete'))))))
+                        : null)
+                  }),
+                  orphanManualProperties.map((property) => h('div', {
+                    key: `property:${manualPropertyKey(property)}`, className: 'tsModelManualItem',
+                  },
+                  h('div', { className: 'tsModelManualInfo' },
+                    h('strong', null, property.name),
+                    h('span', { className: 'tsModelCode' }, `${property.modelCode} / ${property.propertyCode}`),
+                    h('span', { className: 'tsBadge' },
+                      T(t, syncedPropertyKeys.has(manualPropertyKey(property)) ? 'tm.dict.originOverride' : 'tm.dict.originManual'))),
+                  h('div', { className: 'tsModelManualItemActions' },
+                    h('button', {
+                      type: 'button', className: 'ts-btn ts-btnSmall',
+                      onClick: () => openManualProperty(connection, property, property.modelCode),
+                    }, T(t, 'edit')),
+                    h('button', {
+                      type: 'button', className: 'ts-btn ts-btnSmall ts-btnDanger',
+                      disabled: deletingManual === `${connection.id}:property:${JSON.stringify({
+                        modelCode: property.modelCode, propertyCode: property.propertyCode,
+                      })}`,
+                      onClick: () => deleteManualEntry(connection, 'property', {
+                        modelCode: property.modelCode, propertyCode: property.propertyCode,
+                      }, property.name),
+                    }, T(t, 'delete'))))))),
             preview && preview.rows.length > 0
               ? h('div', null,
                 h('h5', { className: 'tsModelPreviewTitle' }, T(t, 'tm.dict.detailTitle')),
@@ -681,9 +1022,21 @@ export function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
                       ['tm.dict.modelName', 'tm.dict.propertyName', 'tm.dict.unit', 'tm.dict.dataType', 'tm.dict.accessMode']
                         .map((key, index) => h('th', { key: index }, T(t, key))))),
                     h('tbody', null, preview.rows.map((row, index) => h('tr', { key: index },
-                      h('td', null, h('span', null, row.model.name), h('span', { className: 'tsModelCode' }, row.model.code)),
+                      h('td', null,
+                        h('span', null, row.model.name,
+                          row.model.origin === 'manual'
+                            ? h('span', { className: 'tsBadge tsModelOriginBadge' },
+                              T(t, row.model.overridesSync ? 'tm.dict.originOverride' : 'tm.dict.originManual'))
+                            : null),
+                        h('span', { className: 'tsModelCode' }, row.model.code)),
                       row.property
-                        ? h('td', null, row.property.name, h('span', { className: 'tsModelCode' }, row.property.propertyCode))
+                        ? h('td', null,
+                          row.property.name,
+                          row.property.origin === 'manual'
+                            ? h('span', { className: 'tsBadge tsModelOriginBadge' },
+                              T(t, row.property.overridesSync ? 'tm.dict.originOverride' : 'tm.dict.originManual'))
+                            : null,
+                          h('span', { className: 'tsModelCode' }, row.property.propertyCode))
                         : h('td', null, '—'),
                       h('td', null, row.property && row.property.unit ? row.property.unit : '—'),
                       h('td', null, row.property && row.property.dataType ? row.property.dataType : '—'),

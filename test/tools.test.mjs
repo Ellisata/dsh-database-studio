@@ -31,6 +31,12 @@ const td = await listen(async (req, res) => {
     }))
   } else if (sql.includes('SELECT 1 AS ok')) {
     res.end(JSON.stringify({ code: 0, rows: 1, column_meta: [['ok', 'INT', 4]], data: [[1]] }))
+  } else if (sql.trim() === 'SHOW STABLES') {
+    res.end(JSON.stringify({
+      code: 0, rows: 2,
+      column_meta: [['name', 'VARCHAR', 64]],
+      data: [['meters'], ['meter_alarms']],
+    }))
   } else if (sql.includes('FROM meters')) {
     res.end(JSON.stringify({
       code: 0, rows: 2,
@@ -164,9 +170,16 @@ test('agent tools list connections, describe, query, and save a report through o
   await assert.rejects(() => tools.get('db_query').execute({
     connectionId: 'conn-test', sql: 'DELETE FROM meters',
   }, exec), /只读/)
-  await assert.rejects(() => tools.get('db_query').execute({
-    connectionId: 'conn-test', sql: 'SELECT * FROM other',
-  }, exec), /超级表/)
+  // Database-level TDengine connection: other super tables are in scope.
+  const other = await tools.get('db_query').execute({
+    connectionId: 'conn-test', sql: 'SELECT * FROM other', maxRows: 5,
+  }, exec)
+  assert.equal(other.rowCount, 0)
+  const describedOther = await tools.get('db_describe').execute({
+    connectionId: 'conn-test', table: 'meter_alarms',
+  }, exec)
+  assert.equal(describedOther.table, 'meter_alarms')
+  assert.deepEqual(describedOther.columns.map((column) => column.name), ['ts', 'voltage'])
 
   const saved = await tools.get('db_save_report').execute({
     connectionId: 'conn-test', name: '电压趋势', sql: 'SELECT ts, voltage FROM meters ORDER BY ts LIMIT 10',

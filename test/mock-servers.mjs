@@ -49,6 +49,14 @@ const tdServer = http.createServer(async (req, res) => {
     sendJson(res, { code: 0, rows: 1, column_meta: [['ok', 'INT', 4]], data: [[1]] })
     return
   }
+  if (sql.trim() === 'SHOW STABLES') {
+    sendJson(res, {
+      code: 0, rows: 2,
+      column_meta: [['name', 'VARCHAR', 64]],
+      data: [['meters'], ['meter_alarms']],
+    })
+    return
+  }
   if (sql.includes('FROM meters')) {
     sendJson(res, {
       code: 0, rows: tdRows.length,

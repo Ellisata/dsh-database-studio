@@ -251,6 +251,203 @@ test('query results carry only relevant labels and disambiguate property names b
   assert.equal(JSON.stringify(result).includes('secret-123'), false)
 })
 
+test('dictionary translation columns can be customized and survive resync', async () => {
+  await addConnection('conn-custom')
+  const synced = await service.syncThingModels({
+    sourceId: savedSource.id,
+    connectionId: 'conn-custom',
+    columns: { model: 'model_key, MODEL_KEY', property: ['param_key'] },
+  })
+  assert.deepEqual(synced.columns, { model: ['model_key'], property: ['param_key'] })
+  const state = await store.snapshot()
+  const dictionary = state.dictionaries.find((item) => item.connectionId === 'conn-custom')
+  assert.deepEqual(dictionary.columns, { model: ['model_key'], property: ['param_key'] })
+
+  const result = service.dictionaryLabelsForResult(state, 'conn-custom', {
+    columns: [{ name: 'ts' }, { name: 'MODEL_KEY' }, { name: 'param_key' }, { name: 'value' }],
+    rows: [
+      ['2026-01-01', 'M1', 'TEMP', 20.5],
+      ['2026-01-01', 'M2', 'TEMP', 21.5],
+      ['2026-01-01', 'M1', 'UNKNOWN', 1],
+    ],
+  })
+  assert.deepEqual(result.labels.columns, { model: [1], property: [2] })
+  assert.deepEqual(result.labels.models, [['M1', '一号设备'], ['M2', '二号设备']])
+  assert.deepEqual(result.labels.properties, [['M1', 'TEMP', '温度'], ['M2', 'TEMP', '温度']])
+  // The historical column names are no longer translated once custom names replace them.
+  const defaultNamed = service.dictionaryLabelsForResult(state, 'conn-custom', {
+    columns: [{ name: 'thing_model_code' }, { name: 'property_code' }],
+    rows: [['M1', 'TEMP']],
+  })
+  assert.equal(defaultNamed.labels, undefined)
+
+  const resynced = await service.syncThingModels({ sourceId: savedSource.id, connectionId: 'conn-custom' })
+  assert.deepEqual(resynced.columns, { model: ['model_key'], property: ['param_key'] })
+  assert.deepEqual((await service.state()).dictionaries
+    .find((item) => item.connectionId === 'conn-custom').columns,
+  { model: ['model_key'], property: ['param_key'] })
+
+  const savedColumns = await service.saveDictionaryColumns({
+    connectionId: 'conn-custom',
+    columns: { model: ['device_model'], property: [] },
+  })
+  assert.deepEqual(savedColumns.columns, { model: ['device_model'], property: [] })
+  const onlyModel = service.dictionaryLabelsForResult(await store.snapshot(), 'conn-custom', {
+    columns: [{ name: 'device_model' }, { name: 'property_code' }],
+    rows: [['M1', 'TEMP']],
+  })
+  assert.deepEqual(onlyModel.labels.columns, { model: [0], property: [] })
+  assert.deepEqual(onlyModel.labels.models, [['M1', '一号设备']])
+  assert.deepEqual(onlyModel.labels.properties, [])
+
+  await assert.rejects(
+    () => service.saveDictionaryColumns({ connectionId: 'conn-custom', columns: { model: 42 } }),
+    (error) => error.code === 'thing-source-invalid',
+  )
+  await assert.rejects(
+    () => service.saveDictionaryColumns({ connectionId: 'missing', columns: { model: ['m'] } }),
+    (error) => error.code === 'not-found',
+  )
+  await service.deleteDictionary({ connectionId: 'conn-custom' })
+})
+
+test('legacy dictionaries without column settings keep translating default columns', async () => {
+  await store.mutate((draft) => {
+    draft.dictionaries.push({
+      connectionId: 'conn-legacy',
+      sourceId: savedSource.id,
+      sourceName: '工厂物模型',
+      models: [{ code: 'M1', name: '一号设备' }],
+      properties: [{ modelCode: 'M1', propertyCode: 'TEMP', name: '温度' }],
+      syncedAt: '2026-01-01T00:00:00.000Z',
+    })
+  })
+  try {
+    const result = service.dictionaryLabelsForResult(await store.snapshot(), 'conn-legacy', {
+      columns: [{ name: 'thing_model_code' }, { name: 'property_code' }],
+      rows: [['M1', 'TEMP']],
+    })
+    assert.deepEqual(result.labels.columns, { model: [0], property: [1] })
+    assert.deepEqual(result.labels.models, [['M1', '一号设备']])
+    assert.deepEqual(result.labels.properties, [['M1', 'TEMP', '温度']])
+  } finally {
+    await store.mutate((draft) => {
+      draft.dictionaries = draft.dictionaries.filter((item) => item.connectionId !== 'conn-legacy')
+    })
+  }
+})
+
+test('manual dictionary entries merge with synced entries, override and survive resync', async () => {
+  await addConnection('conn-manual')
+  await service.saveDictionaryManualEntry({
+    connectionId: 'conn-manual',
+    kind: 'model',
+    entry: { code: 'M4', name: '四号设备' },
+  })
+  let state = await service.state()
+  let dictionary = state.dictionaries.find((item) => item.connectionId === 'conn-manual')
+  assert.equal(dictionary.sourceId, '')
+  assert.deepEqual(dictionary.manual, { models: [{ code: 'M4', name: '四号设备' }], properties: [] })
+  assert.deepEqual(dictionary.columns, { model: ['thing_model_code'], property: ['property_code'] })
+
+  await service.syncThingModels({ sourceId: savedSource.id, connectionId: 'conn-manual' })
+  await service.saveDictionaryManualEntry({
+    connectionId: 'conn-manual', kind: 'model', entry: { code: 'M1', name: '一号设备（手动）' },
+  })
+  await service.saveDictionaryManualEntry({
+    connectionId: 'conn-manual', kind: 'property',
+    entry: { modelCode: 'M4', propertyCode: 'FLOW', name: '流量', unit: 'm3/h' },
+  })
+  await service.saveDictionaryManualEntry({
+    connectionId: 'conn-manual', kind: 'property',
+    entry: { modelCode: 'M1', propertyCode: 'TEMP', name: '温度（手动）' },
+  })
+  state = await service.state()
+  dictionary = state.dictionaries.find((item) => item.connectionId === 'conn-manual')
+  assert.deepEqual(dictionary.models.map((model) => model.code), ['M1', 'M2', 'M3'])
+  assert.equal(dictionary.manual.models.length, 2)
+  assert.equal(dictionary.manual.properties.length, 2)
+
+  const result = service.dictionaryLabelsForResult(state, 'conn-manual', {
+    columns: [{ name: 'thing_model_code' }, { name: 'property_code' }],
+    rows: [
+      ['M1', 'TEMP'],
+      ['M2', 'TEMP'],
+      ['M4', 'FLOW'],
+    ],
+  })
+  assert.deepEqual(result.labels.models, [
+    ['M1', '一号设备（手动）'], ['M2', '二号设备'], ['M4', '四号设备'],
+  ])
+  assert.deepEqual(result.labels.properties, [
+    ['M1', 'TEMP', '温度（手动）'], ['M2', 'TEMP', '温度'], ['M4', 'FLOW', '流量'],
+  ])
+  const propertyOnly = service.dictionaryLabelsForResult(state, 'conn-manual', {
+    columns: [{ name: 'property_code' }],
+    rows: [['TEMP'], ['FLOW']],
+  })
+  assert.deepEqual(propertyOnly.labels.globalProperties, [['FLOW', '流量']])
+
+  await service.syncThingModels({ sourceId: savedSource.id, connectionId: 'conn-manual' })
+  const afterSync = service.dictionaryLabelsForResult(await store.snapshot(), 'conn-manual', {
+    columns: [{ name: 'thing_model_code' }, { name: 'property_code' }],
+    rows: [['M1', 'TEMP'], ['M4', 'FLOW']],
+  })
+  assert.deepEqual(afterSync.labels.models, [['M1', '一号设备（手动）'], ['M4', '四号设备']])
+  assert.deepEqual(afterSync.labels.properties, [['M1', 'TEMP', '温度（手动）'], ['M4', 'FLOW', '流量']])
+
+  await assert.rejects(
+    () => service.saveDictionaryManualEntry({
+      connectionId: 'conn-manual', kind: 'property',
+      entry: { modelCode: 'NOPE', propertyCode: 'X', name: '不存在' },
+    }),
+    (error) => error.code === 'thing-source-invalid',
+  )
+  await assert.rejects(
+    () => service.saveDictionaryManualEntry({
+      connectionId: 'conn-manual', kind: 'model', entry: { code: 'M9', name: '' },
+    }),
+    (error) => error.code === 'thing-source-invalid',
+  )
+
+  await service.saveDictionaryManualEntry({
+    connectionId: 'conn-manual', kind: 'model', original: { code: 'M4' },
+    entry: { code: 'M40', name: '四号设备' },
+  })
+  dictionary = (await service.state()).dictionaries.find((item) => item.connectionId === 'conn-manual')
+  assert.deepEqual(dictionary.manual.properties.find((property) => property.propertyCode === 'FLOW').modelCode, 'M40')
+  assert.equal(dictionary.manual.models.some((model) => model.code === 'M4'), false)
+
+  await service.deleteDictionaryManualEntry({
+    connectionId: 'conn-manual', kind: 'property', modelCode: 'M1', propertyCode: 'TEMP',
+  })
+  await service.deleteDictionaryManualEntry({ connectionId: 'conn-manual', kind: 'model', code: 'M1' })
+  const restored = service.dictionaryLabelsForResult(await store.snapshot(), 'conn-manual', {
+    columns: [{ name: 'thing_model_code' }, { name: 'property_code' }],
+    rows: [['M1', 'TEMP']],
+  })
+  assert.deepEqual(restored.labels.models, [['M1', '一号设备']])
+  assert.deepEqual(restored.labels.properties, [['M1', 'TEMP', '温度']])
+
+  await service.deleteDictionary({ connectionId: 'conn-manual' })
+})
+
+test('a manual-only dictionary disappears with its last manual entry', async () => {
+  await addConnection('conn-manual-only')
+  await service.saveDictionaryManualEntry({
+    connectionId: 'conn-manual-only', kind: 'model', entry: { code: 'ONLY', name: '仅手动模型' },
+  })
+  await service.saveDictionaryManualEntry({
+    connectionId: 'conn-manual-only', kind: 'property',
+    entry: { modelCode: 'ONLY', propertyCode: 'P', name: '手动属性' },
+  })
+  const deleted = await service.deleteDictionaryManualEntry({
+    connectionId: 'conn-manual-only', kind: 'model', code: 'ONLY',
+  })
+  assert.equal(deleted.dictionaryRemoved, true)
+  assert.equal((await service.state()).dictionaries.some((item) => item.connectionId === 'conn-manual-only'), false)
+})
+
 test('report and preview RPC results include labels only for the querying connection', async () => {
   const original = service.executeSharedQuery.bind(service)
   service.executeSharedQuery = async () => ({

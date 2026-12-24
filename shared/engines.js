@@ -6,7 +6,9 @@ export const ENGINE_SPECS = Object.freeze({
   tdengine: Object.freeze({
     kind: 'tdengine',
     label: 'TDengine',
-    requiresSuperTable: true,
+    // Database-level connection: super tables are picked per query/advisor run.
+    requiresSuperTable: false,
+    optionalSuperTable: true,
     requiresUsername: true,
     secretField: 'password',
     trimSecret: false,
@@ -16,6 +18,7 @@ export const ENGINE_SPECS = Object.freeze({
     kind: 'influxdb3',
     label: 'InfluxDB 3',
     requiresSuperTable: false,
+    optionalSuperTable: false,
     requiresUsername: false,
     secretField: 'token',
     trimSecret: true,

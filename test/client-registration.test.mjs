@@ -179,10 +179,17 @@ test('thing-model settings expose source configuration, mapping/script conversio
     /key: 'accessMode', labelKey: 'tm\.field\.map\.accessMode'/,
     /callApi\(RPC_ACTIONS\.THING_SOURCES_TEST, payload\)/,
     /callApi\(RPC_ACTIONS\.THING_SOURCES_SAVE, payload\)/,
-    /callApi\(RPC_ACTIONS\.THING_SOURCES_SYNC, \{ sourceId, connectionId: connection\.id \}\)/,
+    /callApi\(RPC_ACTIONS\.THING_SOURCES_SYNC, \{/,
+    /callApi\(RPC_ACTIONS\.DICTIONARIES_SAVE, \{/,
+    /callApi\(RPC_ACTIONS\.DICTIONARIES_MANUAL_SAVE, \{/,
+    /callApi\(RPC_ACTIONS\.DICTIONARIES_MANUAL_DELETE, \{/,
     /callApi\(RPC_ACTIONS\.DICTIONARIES_DELETE, \{ connectionId: connection\.id \}\)/,
     /activeTab === 'thingModels'/,
     /setExpandedDicts/,
+    /id: `ts-tm-dict-model-\$\{connection\.id\}`/,
+    /id: `ts-tm-dict-property-\$\{connection\.id\}`/,
+    /id: `ts-tm-manual-model-code-\$\{connection\.id\}`/,
+    /id: `ts-tm-manual-prop-code-\$\{connection\.id\}`/,
     /rawRows/,
     /applyDictionaryLabels\(result\)/,
   ]) assert.match(source, pattern)
@@ -194,6 +201,12 @@ test('thing-model settings expose source configuration, mapping/script conversio
     'tm.field.map.propertyCode', 'tm.field.map.propertyName', 'tm.field.map.unit',
     'tm.field.map.dataType', 'tm.field.map.accessMode', 'tm.field.map.description',
     'tm.previewAccessMode', 'tm.dict.accessMode', 'tm.dict.syncConfirm', 'tm.dict.syncConfirmNew',
+    'tm.dict.modelColumns', 'tm.dict.propertyColumns', 'tm.dict.columnsHelp',
+    'tm.dict.saveColumns', 'tm.dict.savingColumns', 'tm.dict.columnsSaved',
+    'tm.dict.manualTitle', 'tm.dict.addManualModel', 'tm.dict.addManualProperty',
+    'tm.dict.manualModelCode', 'tm.dict.manualModelName', 'tm.dict.manualPropertyCode',
+    'tm.dict.manualPropertyName', 'tm.dict.manualSaved', 'tm.dict.manualDeleted',
+    'tm.dict.originManual', 'tm.dict.originOverride', 'tm.dict.manualOnly',
   ]) {
     assert.ok(key in registeredLocale.zh, `zh missing ${key}`)
     assert.ok(key in registeredLocale.en, `en missing ${key}`)

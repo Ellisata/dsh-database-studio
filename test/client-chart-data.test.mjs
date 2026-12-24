@@ -124,6 +124,49 @@ test('dictionary labels replace matching tag cells without mutating the raw resu
   assert.equal(labelHelpers.applyDictionaryLabels(missingLabels), missingLabels)
 })
 
+test('dictionary labels honor custom translated column indexes and fall back to default names', () => {
+  const custom = {
+    columns: [{ name: 'ts' }, { name: 'model_key' }, { name: 'param_key' }, { name: 'value' }],
+    rows: [
+      ['2026-01-01', 'M1', 'TEMP', 20],
+      ['2026-01-01', 'M2', 'PRESSURE', 100],
+    ],
+    labels: {
+      columns: { model: [1], property: [2] },
+      models: [['M1', '一号设备'], ['M2', '二号设备']],
+      properties: [['M1', 'TEMP', '温度A'], ['M2', 'PRESSURE', '压力B']],
+      globalProperties: [],
+    },
+  }
+  const output = labelHelpers.applyDictionaryLabels(custom)
+  assert.deepEqual(output.rows, [
+    ['2026-01-01', '一号设备', '温度A', 20],
+    ['2026-01-01', '二号设备', '压力B', 100],
+  ])
+  assert.deepEqual(custom.rows, [
+    ['2026-01-01', 'M1', 'TEMP', 20],
+    ['2026-01-01', 'M2', 'PRESSURE', 100],
+  ])
+  // Legacy labels without explicit columns still resolve the historical names.
+  const legacy = {
+    columns: [{ name: 'thing_model_code' }, { name: 'property_code' }],
+    rows: [['M1', 'TEMP']],
+    labels: {
+      models: [['M1', '一号设备']],
+      properties: [['M1', 'TEMP', '温度A']],
+      globalProperties: [],
+    },
+  }
+  assert.deepEqual(labelHelpers.applyDictionaryLabels(legacy).rows, [['一号设备', '温度A']])
+  // Custom column names are not translated unless the labels name them.
+  const untouched = {
+    columns: [{ name: 'model_key' }, { name: 'param_key' }],
+    rows: [['M1', 'TEMP']],
+    labels: { models: [['M1', '一号设备']], properties: [['M1', 'TEMP', '温度A']], globalProperties: [] },
+  }
+  assert.equal(labelHelpers.applyDictionaryLabels(untouched), untouched)
+})
+
 test('alarm and state mapping infer common names and honor explicit fields', () => {
   const alarm = helpers.resolveAlarmFields(columns, rows, '', '', '')
   assert.deepEqual([alarm.xIndex, alarm.severityIndex, alarm.messageIndex], [0, 4, 5])

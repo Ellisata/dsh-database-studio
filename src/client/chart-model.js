@@ -344,13 +344,46 @@ export function pieSlicePath(cx, cy, outerRadius, innerRadius, startAngle, endAn
   return `M ${point(outerRadius, startAngle)} A ${outerRadius.toFixed(2)} ${outerRadius.toFixed(2)} 0 ${largeArc} 1 ${point(outerRadius, endAngle)} L ${point(innerRadius, endAngle)} A ${innerRadius.toFixed(2)} ${innerRadius.toFixed(2)} 0 ${largeArc} 0 ${point(innerRadius, startAngle)} Z`
 }
 
+/** Pair a property column with the closest translated model column. */
+function nearestModelIndex(modelIndexes, propertyIndex) {
+  let best = -1
+  let bestDistance = Infinity
+  for (const modelIndex of modelIndexes) {
+    const distance = Math.abs(modelIndex - propertyIndex)
+    if (distance < bestDistance) {
+      best = modelIndex
+      bestDistance = distance
+    }
+  }
+  return best
+}
+
+function labelColumnIndexes(label, columns) {
+  const configured = label && label.columns && typeof label.columns === 'object' ? label.columns : null
+  const valid = (value) => (Array.isArray(value)
+    ? value.filter((index) => Number.isInteger(index) && index >= 0 && index < columns.length)
+    : null)
+  let modelIndexes = configured ? valid(configured.model) : null
+  let propertyIndexes = configured ? valid(configured.property) : null
+  if (modelIndexes === null && propertyIndexes === null) {
+    // Backward compatible with labels produced before columns were configurable.
+    modelIndexes = []
+    propertyIndexes = []
+    columns.forEach((column, index) => {
+      const name = String(column?.name || '').toLowerCase()
+      if (name === 'thing_model_code') modelIndexes.push(index)
+      else if (name === 'property_code') propertyIndexes.push(index)
+    })
+  }
+  return { modelIndexes: modelIndexes || [], propertyIndexes: propertyIndexes || [] }
+}
+
 /** Replace known model/property codes in a result with their dictionary labels. */
 export function applyDictionaryLabels(result) {
   if (!result || !Array.isArray(result.columns) || !Array.isArray(result.rows) || !result.labels) return result
   const label = result.labels
-  const modelIndex = result.columns.findIndex((column) => String(column.name || '').toLowerCase() === 'thing_model_code')
-  const propertyIndex = result.columns.findIndex((column) => String(column.name || '').toLowerCase() === 'property_code')
-  if (modelIndex < 0 && propertyIndex < 0) return result
+  const { modelIndexes, propertyIndexes } = labelColumnIndexes(label, result.columns)
+  if (modelIndexes.length === 0 && propertyIndexes.length === 0) return result
   const modelNames = new Map(Array.isArray(label.models) ? label.models : [])
   const propertyNames = new Map((Array.isArray(label.properties) ? label.properties : [])
     .map((entry) => [`${entry[0]}\u0000${entry[1]}`, entry[2]]))
@@ -360,14 +393,19 @@ export function applyDictionaryLabels(result) {
     if (!Array.isArray(row)) return row
     let next = row
     const copy = () => { if (next === row) next = row.slice() }
-    const rawModel = modelIndex >= 0 ? row[modelIndex] : undefined
-    const rawProperty = propertyIndex >= 0 ? row[propertyIndex] : undefined
-    if (modelIndex >= 0 && typeof rawModel === 'string' && modelNames.has(rawModel)) {
-      copy()
-      next[modelIndex] = modelNames.get(rawModel)
-      changed = true
+    for (const modelIndex of modelIndexes) {
+      const rawModel = row[modelIndex]
+      if (typeof rawModel === 'string' && modelNames.has(rawModel)) {
+        copy()
+        next[modelIndex] = modelNames.get(rawModel)
+        changed = true
+      }
     }
-    if (propertyIndex >= 0 && typeof rawProperty === 'string') {
+    for (const propertyIndex of propertyIndexes) {
+      const rawProperty = row[propertyIndex]
+      if (typeof rawProperty !== 'string') continue
+      const modelIndex = nearestModelIndex(modelIndexes, propertyIndex)
+      const rawModel = modelIndex >= 0 ? row[modelIndex] : undefined
       let name
       if (typeof rawModel === 'string') name = propertyNames.get(`${rawModel}\u0000${rawProperty}`)
       if (name === undefined) name = globalProperties.get(rawProperty)

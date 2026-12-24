@@ -83,6 +83,9 @@
     THING_SOURCES_DELETE: "thingSources.delete",
     THING_SOURCES_TEST: "thingSources.test",
     THING_SOURCES_SYNC: "thingSources.sync",
+    DICTIONARIES_SAVE: "dictionaries.save",
+    DICTIONARIES_MANUAL_SAVE: "dictionaries.manual.save",
+    DICTIONARIES_MANUAL_DELETE: "dictionaries.manual.delete",
     DICTIONARIES_DELETE: "dictionaries.delete",
     REPORTS_SAVE: "reports.save",
     REPORTS_DELETE: "reports.delete",
@@ -698,16 +701,23 @@
     "tm.secretSaved": "\u5BC6\u94A5\u5DF2\u4FDD\u5B58",
     "tm.secretMissing": "\u672A\u4FDD\u5B58\u5BC6\u94A5",
     "tm.dict.title": "\u7F16\u7801\u5B57\u5178",
-    "tm.dict.subtitle": "\u540C\u6B65\u540E\u7684\u7269\u6A21\u578B\u4E0E\u5C5E\u6027\u4E2D\u6587\u540D\u6309\u6570\u636E\u8FDE\u63A5\u4FDD\u5B58\u3002\u67E5\u8BE2\u7ED3\u679C\u4E2D\u7684 thing_model_code\u3001property_code \u5217\u4F1A\u81EA\u52A8\u663E\u793A\u4E2D\u6587\uFF1B\u7ED3\u679C\u8868\u683C\u60AC\u505C\u53EF\u770B\u539F\u7F16\u7801\u3002",
+    "tm.dict.subtitle": "\u540C\u6B65\u4E0E\u624B\u52A8\u586B\u5199\u7684\u7269\u6A21\u578B\u3001\u5C5E\u6027\u4E2D\u6587\u540D\u6309\u6570\u636E\u8FDE\u63A5\u4FDD\u5B58\uFF0C\u624B\u52A8\u6761\u76EE\u4F18\u5148\u4E8E\u540C\u6B65\u9879\u3002\u9ED8\u8BA4\u7FFB\u8BD1 thing_model_code\u3001property_code \u5217\uFF0C\u4E5F\u53EF\u4EE5\u81EA\u5B9A\u4E49\u8981\u7FFB\u8BD1\u7684\u5217\u540D\uFF1B\u7ED3\u679C\u8868\u683C\u60AC\u505C\u53EF\u770B\u539F\u7F16\u7801\u3002",
+    "tm.dict.modelColumns": "\u6A21\u578B\u7F16\u7801\u5217\u540D",
+    "tm.dict.propertyColumns": "\u5C5E\u6027\u7F16\u7801\u5217\u540D",
+    "tm.dict.columnsHelp": "\u591A\u4E2A\u5217\u540D\u7528\u9017\u53F7\u6216\u6362\u884C\u5206\u9694\uFF0C\u4E0D\u533A\u5206\u5927\u5C0F\u5199\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u7FFB\u8BD1\u8BE5\u7C7B\u5217\u3002",
+    "tm.dict.saveColumns": "\u4FDD\u5B58\u5217\u540D",
+    "tm.dict.savingColumns": "\u4FDD\u5B58\u4E2D\u2026",
+    "tm.dict.columnsSaved": "\u5DF2\u4FDD\u5B58\u300C{connection}\u300D\u7684\u7FFB\u8BD1\u5217\u540D\u3002",
     "tm.dict.connectionEmpty": "\u8FD8\u6CA1\u6709\u6570\u636E\u8FDE\u63A5\uFF0C\u5148\u5230\u300C\u8FDE\u63A5\u300D\u6DFB\u52A0\u8FDE\u63A5\u3002",
     "tm.dict.noSources": "\u5148\u6DFB\u52A0\u4E00\u4E2A\u7269\u6A21\u578B\u6E90\uFF0C\u518D\u540C\u6B65\u3002",
-    "tm.dict.empty": "\u5C1A\u672A\u540C\u6B65\u7269\u6A21\u578B\u5B57\u5178\u3002",
+    "tm.dict.empty": "\u5C1A\u672A\u540C\u6B65\u7269\u6A21\u578B\u5B57\u5178\uFF0C\u4E5F\u53EF\u4EE5\u624B\u52A8\u6DFB\u52A0\u6A21\u578B\u548C\u5C5E\u6027\u3002",
     "tm.dict.sourceValue": "\u6765\u6E90\uFF1A{source}{status}",
     "tm.dict.sourceMissing": "\u6765\u6E90\u5DF2\u5220\u9664",
+    "tm.dict.manualOnly": "\u624B\u52A8\u914D\u7F6E",
     "tm.dict.syncSource": "\u7269\u6A21\u578B\u6E90",
     "tm.dict.sync": "\u540C\u6B65\u5230\u5B57\u5178",
     "tm.dict.syncing": "\u540C\u6B65\u4E2D\u2026",
-    "tm.dict.syncConfirm": "\u5C06\u7528\u300C{source}\u300D\u7684\u7269\u6A21\u578B\u66FF\u6362\u300C{connection}\u300D\u5F53\u524D\u7684\u7F16\u7801\u5B57\u5178\uFF0C\u662F\u5426\u7EE7\u7EED\uFF1F",
+    "tm.dict.syncConfirm": "\u5C06\u7528\u300C{source}\u300D\u7684\u7269\u6A21\u578B\u66FF\u6362\u300C{connection}\u300D\u5F53\u524D\u7684\u540C\u6B65\u5B57\u5178\uFF08\u624B\u52A8\u6761\u76EE\u4F1A\u4FDD\u7559\uFF09\uFF0C\u662F\u5426\u7EE7\u7EED\uFF1F",
     "tm.dict.syncConfirmNew": "\u5C06\u4ECE\u300C{source}\u300D\u62C9\u53D6\u7269\u6A21\u578B\u5E76\u5199\u5165\u300C{connection}\u300D\u7684\u7F16\u7801\u5B57\u5178\uFF0C\u662F\u5426\u7EE7\u7EED\uFF1F",
     "tm.dict.syncDone": "\u5DF2\u540C\u6B65 {models} \u4E2A\u7269\u6A21\u578B\u3001{properties} \u4E2A\u5C5E\u6027\u5230\u300C{connection}\u300D\u3002",
     "tm.dict.modelCount": "\u7269\u6A21\u578B",
@@ -716,7 +726,7 @@
     "tm.dict.view": "\u67E5\u770B\u5B57\u5178",
     "tm.dict.hide": "\u6536\u8D77\u5B57\u5178",
     "tm.dict.clear": "\u6E05\u7A7A\u5B57\u5178",
-    "tm.dict.confirmClear": "\u6E05\u7A7A\u300C{connection}\u300D\u7684\u7F16\u7801\u5B57\u5178\uFF1F",
+    "tm.dict.confirmClear": "\u6E05\u7A7A\u300C{connection}\u300D\u7684\u7F16\u7801\u5B57\u5178\uFF08\u5305\u62EC\u624B\u52A8\u6761\u76EE\uFF09\uFF1F",
     "tm.dict.cleared": "\u300C{connection}\u300D\u7684\u7F16\u7801\u5B57\u5178\u5DF2\u6E05\u7A7A\u3002",
     "tm.dict.detailTitle": "\u5B57\u5178\u660E\u7EC6",
     "tm.dict.modelName": "\u7269\u6A21\u578B\u4E2D\u6587\u540D",
@@ -725,6 +735,29 @@
     "tm.dict.dataType": "\u6570\u636E\u7C7B\u578B",
     "tm.dict.accessMode": "\u8BBF\u95EE\u6A21\u5F0F",
     "tm.dict.truncated": "\u4EC5\u663E\u793A\u524D 240 \u6761\uFF1B\u53EF\u518D\u6B21\u540C\u6B65\u5237\u65B0\u5B8C\u6574\u5B57\u5178\u3002",
+    "tm.dict.manualTitle": "\u624B\u52A8\u6761\u76EE",
+    "tm.dict.manualEmpty": "\u8FD8\u6CA1\u6709\u624B\u52A8\u6761\u76EE\uFF1B\u540C\u6B65\u4E4B\u5916\u53EF\u624B\u52A8\u6DFB\u52A0\u6A21\u578B\u548C\u5C5E\u6027\u3002",
+    "tm.dict.addManualModel": "\u6DFB\u52A0\u6A21\u578B",
+    "tm.dict.addManualProperty": "\u6DFB\u52A0\u5C5E\u6027",
+    "tm.dict.manualAddModelTitle": "\u6DFB\u52A0\u624B\u52A8\u7269\u6A21\u578B",
+    "tm.dict.manualEditModelTitle": "\u7F16\u8F91\u624B\u52A8\u7269\u6A21\u578B",
+    "tm.dict.manualAddPropertyTitle": "\u6DFB\u52A0\u624B\u52A8\u5C5E\u6027",
+    "tm.dict.manualEditPropertyTitle": "\u7F16\u8F91\u624B\u52A8\u5C5E\u6027",
+    "tm.dict.manualModelCode": "\u6A21\u578B\u7F16\u7801",
+    "tm.dict.manualModelName": "\u6A21\u578B\u4E2D\u6587\u540D",
+    "tm.dict.manualPropertyModel": "\u6240\u5C5E\u6A21\u578B",
+    "tm.dict.manualPropertyCode": "\u5C5E\u6027\u7F16\u7801",
+    "tm.dict.manualPropertyName": "\u5C5E\u6027\u4E2D\u6587\u540D",
+    "tm.dict.manualUnit": "\u5355\u4F4D",
+    "tm.dict.manualDataType": "\u6570\u636E\u7C7B\u578B",
+    "tm.dict.manualAccessMode": "\u8BBF\u95EE\u6A21\u5F0F",
+    "tm.dict.manualDescription": "\u8BF4\u660E",
+    "tm.dict.savingManual": "\u4FDD\u5B58\u4E2D\u2026",
+    "tm.dict.manualSaved": "\u5DF2\u4FDD\u5B58\u300C{connection}\u300D\u7684\u624B\u52A8\u6761\u76EE\u3002",
+    "tm.dict.manualDeleted": "\u5DF2\u5220\u9664\u300C{connection}\u300D\u7684\u624B\u52A8\u6761\u76EE\u3002",
+    "tm.dict.manualDeleteConfirm": "\u5220\u9664\u300C{connection}\u300D\u7684\u624B\u52A8\u6761\u76EE\u300C{name}\u300D\uFF1F",
+    "tm.dict.originManual": "\u624B\u52A8",
+    "tm.dict.originOverride": "\u624B\u52A8\u8986\u76D6",
     loading: "\u6B63\u5728\u52A0\u8F7D\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0\u2026",
     loadFailed: "\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0\u52A0\u8F7D\u5931\u8D25",
     retry: "\u91CD\u8BD5",
@@ -749,7 +782,7 @@
     "conn.add": "\u6DFB\u52A0\u8FDE\u63A5",
     "conn.refresh": "\u5237\u65B0\u8FDE\u63A5",
     "conn.emptyTitle": "\u5148\u8FDE\u63A5\u4E00\u4E2A\u65F6\u5E8F\u6570\u636E\u5E93",
-    "conn.emptyDesc": "\u914D\u7F6E\u5730\u5740\u3001\u6570\u636E\u5E93\u4E0E\u8D85\u7EA7\u8868\u540E\uFF0CAI \u5C31\u80FD\u7528\u5DE5\u5177\u67E5\u8BE2\uFF0C\u62A5\u8868\u4E5F\u53EF\u4EE5\u76F4\u63A5\u4ECE\u8FD9\u91CC\u53D6\u6570\u3002",
+    "conn.emptyDesc": "\u914D\u7F6E\u5730\u5740\u4E0E\u6570\u636E\u5E93\u540E\uFF0CAI \u5C31\u80FD\u7528\u5DE5\u5177\u67E5\u8BE2\uFF0C\u62A5\u8868\u4E5F\u53EF\u4EE5\u76F4\u63A5\u4ECE\u8FD9\u91CC\u53D6\u6570\uFF1BTDengine \u8FD8\u53EF\u9009\u586B\u9ED8\u8BA4\u8D85\u7EA7\u8868\u3002",
     "conn.emptyCta": "\u6DFB\u52A0\u7B2C\u4E00\u4E2A\u8FDE\u63A5",
     "conn.kind.tdengine": "TDengine 3.x",
     "conn.kind.influxdb3": "InfluxDB 3",
@@ -757,7 +790,8 @@
     "conn.testing": "\u6D4B\u8BD5\u4E2D\u2026",
     "conn.testOk": "\u6D4B\u8BD5\u901A\u8FC7\uFF08{ms} ms\uFF09",
     "conn.testFailed": "\u6D4B\u8BD5\u5931\u8D25",
-    "conn.testDetailTd": "\u8D85\u7EA7\u8868\u300C{table}\u300D\u53EF\u8BBF\u95EE\uFF08{fields} \u4E2A\u5B57\u6BB5\uFF09\u3002",
+    "conn.testDetailTd": "\u9ED8\u8BA4\u8D85\u7EA7\u8868\u300C{table}\u300D\u53EF\u8BBF\u95EE\uFF08{fields} \u4E2A\u5B57\u6BB5\uFF09\u3002",
+    "conn.testDetailTdDb": "\u6570\u636E\u5E93\u300C{database}\u300D\u53EF\u8BBF\u95EE\u3002",
     "conn.testDetailInflux": "\u6570\u636E\u5E93\u300C{database}\u300D\u53EF\u8BBF\u95EE\u3002",
     "conn.editTitle": "\u7F16\u8F91\u8FDE\u63A5",
     "conn.addTitle": "\u6DFB\u52A0\u8FDE\u63A5",
@@ -776,8 +810,9 @@
     "conn.field.database": "\u6570\u636E\u5E93\u540D\u79F0",
     "conn.field.databasePlaceholderTd": "\u4F8B\u5982\uFF1Ademo",
     "conn.field.databasePlaceholderInflux": "\u4F8B\u5982\uFF1Ametrics",
-    "conn.field.superTable": "\u8D85\u7EA7\u8868\u540D\u79F0",
-    "conn.field.superTablePlaceholder": "\u4F8B\u5982\uFF1Ameters",
+    "conn.field.superTable": "\u9ED8\u8BA4\u8D85\u7EA7\u8868\uFF08\u53EF\u9009\uFF09",
+    "conn.field.superTablePlaceholder": "\u4F8B\u5982\uFF1Ameters\uFF1B\u7559\u7A7A\u8868\u793A\u4E0D\u6307\u5B9A",
+    "conn.field.superTableHelp": "TDengine \u8FDE\u63A5\u6309\u6570\u636E\u5E93\u8BBF\u95EE\uFF0C\u53EF\u67E5\u8BE2\u5E93\u4E2D\u4EFB\u610F\u8D85\u7EA7\u8868\uFF1B\u9ED8\u8BA4\u8D85\u7EA7\u8868\u4EC5\u4F5C\u4E3A AI \u63CF\u8FF0\u8868\u7ED3\u6784\u548C\u63A8\u8350\u62A5\u8868\u65F6\u7684\u9996\u9009\u8868\u3002",
     "conn.field.username": "\u7528\u6237\u540D",
     "conn.field.usernamePlaceholder": "root",
     "conn.field.usernameHelp": "\u4EC5 TDengine \u4F7F\u7528\uFF1B\u5EFA\u8BAE\u4F7F\u7528\u53EA\u8BFB\u6743\u9650\u8D26\u53F7\u3002",
@@ -798,16 +833,15 @@
     "conn.deletedMessage": "\u8FDE\u63A5\u5DF2\u5220\u9664\u3002",
     "conn.confirmDelete": "\u786E\u8BA4\u5220\u9664",
     "conn.meta.database": "\u6570\u636E\u5E93",
-    "conn.meta.superTable": "\u8D85\u7EA7\u8868",
+    "conn.meta.superTable": "\u9ED8\u8BA4\u8D85\u7EA7\u8868",
     "conn.meta.username": "\u7528\u6237\u540D",
     "conn.meta.address": "\u5730\u5740",
     "conn.meta.secretSaved": "\u51ED\u636E\u5DF2\u4FDD\u5B58",
     "conn.meta.noSecret": "\u672A\u4FDD\u5B58\u51ED\u636E",
-    "conn.kindHelp": "TDengine 3.x \u4F7F\u7528 taosAdapter REST API\uFF08\u9ED8\u8BA4 6041 \u7AEF\u53E3\uFF09\uFF1BInfluxDB 3 \u4F7F\u7528 /api/v3/query_sql\uFF08\u9ED8\u8BA4 8181 \u7AEF\u53E3\uFF09\u3002",
+    "conn.kindHelp": "TDengine 3.x \u4F7F\u7528 taosAdapter REST API\uFF08\u9ED8\u8BA4 6041 \u7AEF\u53E3\uFF09\uFF0C\u6309\u6570\u636E\u5E93\u8FDE\u63A5\uFF0C\u53EF\u9009\u914D\u7F6E\u9ED8\u8BA4\u8D85\u7EA7\u8868\uFF1BInfluxDB 3 \u4F7F\u7528 /api/v3/query_sql\uFF08\u9ED8\u8BA4 8181 \u7AEF\u53E3\uFF09\u3002",
     "conn.validation.name": "\u8BF7\u586B\u5199\u8FDE\u63A5\u540D\u79F0\u3002",
     "conn.validation.url": "\u8BF7\u586B\u5199\u8FDE\u63A5\u5730\u5740\u3002",
     "conn.validation.database": "\u8BF7\u586B\u5199\u6570\u636E\u5E93\u540D\u79F0\u3002",
-    "conn.validation.superTable": "\u8BF7\u586B\u5199\u8D85\u7EA7\u8868\u540D\u79F0\u3002",
     "conn.validation.username": "\u8BF7\u586B\u5199\u7528\u6237\u540D\u3002",
     "conn.unsavedConfirm": "\u8FDE\u63A5\u8868\u5355\u6709\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\uFF0C\u786E\u5B9A\u653E\u5F03\u5417\uFF1F",
     "reports.title": "\u62A5\u8868",
@@ -820,16 +854,19 @@
     "reports.advisor.desc": "\u6BCF\u6B21\u53D1\u9001\u90FD\u4F1A\u65B0\u5EFA\u4E00\u4E2A AI \u5BF9\u8BDD\uFF0C\u4F7F\u7528 /db-report-advisor \u6280\u80FD\u5206\u6790\u6240\u9009\u8FDE\u63A5\u5E76\u7ED9\u51FA\u63A8\u8350\u3002",
     "reports.advisor.connection": "\u76EE\u6807\u6570\u636E\u8FDE\u63A5",
     "reports.advisor.tables": "\u5206\u6790\u7684\u8868\uFF08\u53EF\u9009\uFF09",
+    "reports.advisor.tablesTd": "\u5206\u6790\u7684\u8D85\u7EA7\u8868\uFF08\u53EF\u9009\uFF09",
     "reports.advisor.tablesHelp": "\u4E0D\u9009\u5219\u7531 AI \u81EA\u884C\u6311\u9009\uFF1B\u53EF\u591A\u9009\u5E93\u4E2D\u7684\u8868\u6765\u9650\u5B9A\u63A8\u8350\u8303\u56F4\uFF0C\u6700\u591A {max} \u5F20\u3002",
+    "reports.advisor.tablesHelpTd": "\u4E0D\u9009\u5219\u7531 AI \u81EA\u884C\u6311\u9009\uFF1B\u53EF\u591A\u9009\u5E93\u4E2D\u7684\u8D85\u7EA7\u8868\u6765\u9650\u5B9A\u63A8\u8350\u8303\u56F4\uFF0C\u6700\u591A {max} \u5F20\u3002",
     "reports.advisor.tablesLoading": "\u6B63\u5728\u8BFB\u53D6\u5E93\u4E2D\u7684\u8868\u2026",
     "reports.advisor.tablesEmpty": "\u5E93\u4E2D\u6CA1\u6709\u627E\u5230\u53EF\u7528\u7684\u7528\u6237\u8868\u3002",
+    "reports.advisor.tablesEmptyTd": "\u5E93\u4E2D\u6CA1\u6709\u627E\u5230\u53EF\u7528\u7684\u8D85\u7EA7\u8868\u3002",
     "reports.advisor.tablesError": "\u8BFB\u53D6\u8868\u5217\u8868\u5931\u8D25\uFF1A{message}\uFF08\u4ECD\u53EF\u76F4\u63A5\u53D1\u9001\uFF0C\u7531 AI \u81EA\u884C\u9009\u8868\uFF09",
     "reports.advisor.tablesSearch": "\u641C\u7D22\u8868\u540D\u2026",
     "reports.advisor.tablesNoMatch": "\u6CA1\u6709\u5339\u914D\u7684\u8868\u540D\u3002",
     "reports.advisor.tablesTruncated": "\u5E93\u4E2D\u7684\u8868\u8F83\u591A\uFF0C\u4EC5\u5217\u51FA\u524D {count} \u5F20\uFF0C\u53EF\u7528\u641C\u7D22\u8FC7\u6EE4\u3002",
     "reports.advisor.tablesSelected": "\u5DF2\u9009 {count} \u5F20",
     "reports.advisor.tablesClear": "\u6E05\u7A7A\u9009\u62E9",
-    "reports.advisor.superTableHint": "\u8BE5\u8FDE\u63A5\u5DF2\u6307\u5B9A\u8D85\u7EA7\u8868\u300C{name}\u300D\uFF0CAI \u5C06\u57FA\u4E8E\u8FD9\u5F20\u8868\u63A8\u8350\u62A5\u8868\u3002",
+    "reports.advisor.superTableHint": "\u8BE5\u8FDE\u63A5\u914D\u7F6E\u4E86\u9ED8\u8BA4\u8D85\u7EA7\u8868\u300C{name}\u300D\uFF0C\u5DF2\u9ED8\u8BA4\u52FE\u9009\uFF1B\u53EF\u53D6\u6D88\u52FE\u9009\u6216\u8FFD\u52A0\u5176\u4ED6\u8D85\u7EA7\u8868\u3002",
     "reports.advisor.note": "\u8865\u5145\u8BF4\u660E\uFF08\u53EF\u9009\uFF09",
     "reports.advisor.notePlaceholder": "\u4F8B\u5982\uFF1A\u91CD\u70B9\u770B\u7535\u538B\u8D8B\u52BF\u548C\u544A\u8B66",
     "reports.advisor.send": "\u53D1\u9001\u5230 AI \u5BF9\u8BDD",
@@ -869,7 +906,7 @@
     "reports.field.connectionPlaceholder": "\u8BF7\u9009\u62E9\u6570\u636E\u8FDE\u63A5",
     "reports.field.chartType": "\u56FE\u8868\u7C7B\u578B",
     "reports.field.sql": "\u53EA\u8BFB SQL",
-    "reports.field.sqlHelp": "\u4EC5\u5141\u8BB8\u5355\u6761\u53EA\u8BFB\u8BED\u53E5\uFF08SELECT / WITH / SHOW / DESCRIBE\uFF09\u3002TDengine \u67E5\u8BE2\u5FC5\u987B\u5F15\u7528\u914D\u7F6E\u7684\u8D85\u7EA7\u8868\u3002\u5E94\u7528\u5C42\u6821\u9A8C\u4E0D\u9650\u5236 JOIN / \u5B50\u67E5\u8BE2\uFF0C\u8BF7\u4F7F\u7528\u6700\u5C0F\u6743\u9650\u7684\u53EA\u8BFB\u6570\u636E\u5E93\u8D26\u53F7\u3002",
+    "reports.field.sqlHelp": "\u4EC5\u5141\u8BB8\u5355\u6761\u53EA\u8BFB\u8BED\u53E5\uFF08SELECT / WITH / SHOW / DESCRIBE\uFF09\u3002TDengine \u8FDE\u63A5\u6309\u6570\u636E\u5E93\u8BBF\u95EE\uFF0C\u53EF\u67E5\u8BE2\u5E93\u4E2D\u4EFB\u610F\u8D85\u7EA7\u8868\u6216\u5B50\u8868\u3002\u5E94\u7528\u5C42\u6821\u9A8C\u4E0D\u9650\u5236\u8868\u8303\u56F4\u3001JOIN \u6216\u5B50\u67E5\u8BE2\uFF0C\u8BF7\u4F7F\u7528\u6700\u5C0F\u6743\u9650\u7684\u53EA\u8BFB\u6570\u636E\u5E93\u8D26\u53F7\u3002",
     "reports.field.sqlPlaceholderTd": "SELECT _wstart AS ts, AVG(temp) AS avg_temp\nFROM meters\nWHERE ts >= NOW() - 24h\nINTERVAL(1h)\nORDER BY ts",
     "reports.field.sqlPlaceholderInflux": "SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(value) AS avg_value\nFROM cpu\nWHERE time >= now() - INTERVAL '24 hours'\nGROUP BY 1\nORDER BY 1",
     "reports.field.xField": "\u6A2A\u8F74 / \u65F6\u95F4\u5217",
@@ -1288,16 +1325,23 @@
     "tm.secretSaved": "Key saved",
     "tm.secretMissing": "No key saved",
     "tm.dict.title": "Code dictionary",
-    "tm.dict.subtitle": "Synced Chinese model and property names are stored per data connection. thing_model_code and property_code columns in query results show the Chinese name; hover a result-table cell to see the raw code.",
+    "tm.dict.subtitle": "Synced and manually entered Chinese model and property names are stored per data connection; manual entries take precedence over synced ones. thing_model_code and property_code columns show the Chinese name by default, and the translated column names can be customized; hover a result-table cell to see the raw code.",
+    "tm.dict.modelColumns": "Model code columns",
+    "tm.dict.propertyColumns": "Property code columns",
+    "tm.dict.columnsHelp": "Separate multiple column names with commas or newlines (case-insensitive). Leave blank to skip translating that column type.",
+    "tm.dict.saveColumns": "Save columns",
+    "tm.dict.savingColumns": "Saving\u2026",
+    "tm.dict.columnsSaved": "Saved translation column names for \u201C{connection}\u201D.",
     "tm.dict.connectionEmpty": "No data connection yet. Add one on the Connections tab.",
     "tm.dict.noSources": "Add a thing-model source before syncing.",
-    "tm.dict.empty": "No thing-model dictionary has been synced.",
+    "tm.dict.empty": "No thing-model dictionary has been synced. You can also add models and properties manually.",
     "tm.dict.sourceValue": "Source: {source}{status}",
     "tm.dict.sourceMissing": "source deleted",
+    "tm.dict.manualOnly": "Manual entries",
     "tm.dict.syncSource": "Thing-model source",
     "tm.dict.sync": "Sync to dictionary",
     "tm.dict.syncing": "Syncing\u2026",
-    "tm.dict.syncConfirm": "Replace the current code dictionary of \u201C{connection}\u201D with the thing models from \u201C{source}\u201D?",
+    "tm.dict.syncConfirm": "Replace the synced code dictionary of \u201C{connection}\u201D with the thing models from \u201C{source}\u201D? Manual entries are kept.",
     "tm.dict.syncConfirmNew": "Fetch thing models from \u201C{source}\u201D and write the code dictionary for \u201C{connection}\u201D?",
     "tm.dict.syncDone": "Synced {models} models and {properties} properties to \u201C{connection}\u201D.",
     "tm.dict.modelCount": "Models",
@@ -1306,7 +1350,7 @@
     "tm.dict.view": "View dictionary",
     "tm.dict.hide": "Hide dictionary",
     "tm.dict.clear": "Clear dictionary",
-    "tm.dict.confirmClear": "Clear the code dictionary of \u201C{connection}\u201D?",
+    "tm.dict.confirmClear": "Clear the code dictionary of \u201C{connection}\u201D including manual entries?",
     "tm.dict.cleared": "The code dictionary of \u201C{connection}\u201D was cleared.",
     "tm.dict.detailTitle": "Dictionary details",
     "tm.dict.modelName": "Model name",
@@ -1315,6 +1359,29 @@
     "tm.dict.dataType": "Data type",
     "tm.dict.accessMode": "Access mode",
     "tm.dict.truncated": "Showing the first 240 rows; sync again to refresh the complete dictionary.",
+    "tm.dict.manualTitle": "Manual entries",
+    "tm.dict.manualEmpty": "No manual entries yet. Add models and properties manually in addition to syncing.",
+    "tm.dict.addManualModel": "Add model",
+    "tm.dict.addManualProperty": "Add property",
+    "tm.dict.manualAddModelTitle": "Add manual model",
+    "tm.dict.manualEditModelTitle": "Edit manual model",
+    "tm.dict.manualAddPropertyTitle": "Add manual property",
+    "tm.dict.manualEditPropertyTitle": "Edit manual property",
+    "tm.dict.manualModelCode": "Model code",
+    "tm.dict.manualModelName": "Model display name",
+    "tm.dict.manualPropertyModel": "Model",
+    "tm.dict.manualPropertyCode": "Property code",
+    "tm.dict.manualPropertyName": "Property display name",
+    "tm.dict.manualUnit": "Unit",
+    "tm.dict.manualDataType": "Data type",
+    "tm.dict.manualAccessMode": "Access mode",
+    "tm.dict.manualDescription": "Description",
+    "tm.dict.savingManual": "Saving\u2026",
+    "tm.dict.manualSaved": "Saved the manual entry for \u201C{connection}\u201D.",
+    "tm.dict.manualDeleted": "Deleted the manual entry for \u201C{connection}\u201D.",
+    "tm.dict.manualDeleteConfirm": "Delete the manual entry \u201C{name}\u201D for \u201C{connection}\u201D?",
+    "tm.dict.originManual": "Manual",
+    "tm.dict.originOverride": "Manual override",
     loading: "Loading Database Studio\u2026",
     loadFailed: "Could not load Database Studio",
     retry: "Retry",
@@ -1339,7 +1406,7 @@
     "conn.add": "Add connection",
     "conn.refresh": "Refresh connections",
     "conn.emptyTitle": "Connect a time-series database",
-    "conn.emptyDesc": "Set the address, database and super table. The AI can then query it with tools, and reports can read from it too.",
+    "conn.emptyDesc": "Set the address and database. The AI can then query it with tools, and reports can read from it too; TDengine connections may also set a default super table.",
     "conn.emptyCta": "Add the first connection",
     "conn.kind.tdengine": "TDengine 3.x",
     "conn.kind.influxdb3": "InfluxDB 3",
@@ -1347,7 +1414,8 @@
     "conn.testing": "Testing\u2026",
     "conn.testOk": "Connection works ({ms} ms)",
     "conn.testFailed": "Test failed",
-    "conn.testDetailTd": 'Super table "{table}" is reachable ({fields} fields).',
+    "conn.testDetailTd": 'Default super table "{table}" is reachable ({fields} fields).',
+    "conn.testDetailTdDb": 'Database "{database}" is reachable.',
     "conn.testDetailInflux": 'Database "{database}" is reachable.',
     "conn.editTitle": "Edit connection",
     "conn.addTitle": "Add connection",
@@ -1366,8 +1434,9 @@
     "conn.field.database": "Database name",
     "conn.field.databasePlaceholderTd": "e.g. demo",
     "conn.field.databasePlaceholderInflux": "e.g. metrics",
-    "conn.field.superTable": "Super table name",
-    "conn.field.superTablePlaceholder": "e.g. meters",
+    "conn.field.superTable": "Default super table (optional)",
+    "conn.field.superTablePlaceholder": "e.g. meters; leave blank for none",
+    "conn.field.superTableHelp": "TDengine connections reach the whole database and can query any super table; the default super table is only the first choice when the AI describes structure or recommends reports.",
     "conn.field.username": "Username",
     "conn.field.usernamePlaceholder": "root",
     "conn.field.usernameHelp": "Used by TDengine only; use a read-only account if possible.",
@@ -1388,16 +1457,15 @@
     "conn.deletedMessage": "Connection deleted.",
     "conn.confirmDelete": "Confirm delete",
     "conn.meta.database": "Database",
-    "conn.meta.superTable": "Super table",
+    "conn.meta.superTable": "Default super table",
     "conn.meta.username": "Username",
     "conn.meta.address": "Address",
     "conn.meta.secretSaved": "Credential saved",
     "conn.meta.noSecret": "No credential saved",
-    "conn.kindHelp": "TDengine 3.x uses the taosAdapter REST API (default port 6041); InfluxDB 3 uses /api/v3/query_sql (default port 8181).",
+    "conn.kindHelp": "TDengine 3.x uses the taosAdapter REST API (default port 6041), connects at the database level, and takes an optional default super table; InfluxDB 3 uses /api/v3/query_sql (default port 8181).",
     "conn.validation.name": "Enter a connection name.",
     "conn.validation.url": "Enter a connection address.",
     "conn.validation.database": "Enter a database name.",
-    "conn.validation.superTable": "Enter a super table name.",
     "conn.validation.username": "Enter a username.",
     "conn.unsavedConfirm": "Discard the unsaved connection changes?",
     "reports.title": "Reports",
@@ -1410,16 +1478,19 @@
     "reports.advisor.desc": "Each send starts a new AI conversation that uses the /db-report-advisor skill on the selected connection.",
     "reports.advisor.connection": "Target connection",
     "reports.advisor.tables": "Tables to analyze (optional)",
+    "reports.advisor.tablesTd": "Super tables to analyze (optional)",
     "reports.advisor.tablesHelp": "Leave empty to let the AI choose; select tables from the database to scope the recommendations (up to {max}).",
+    "reports.advisor.tablesHelpTd": "Leave empty to let the AI choose; select super tables from the database to scope the recommendations (up to {max}).",
     "reports.advisor.tablesLoading": "Loading tables\u2026",
     "reports.advisor.tablesEmpty": "No user tables found in this database.",
+    "reports.advisor.tablesEmptyTd": "No super tables found in this database.",
     "reports.advisor.tablesError": "Failed to load tables: {message} (you can still send and let the AI choose).",
     "reports.advisor.tablesSearch": "Search tables\u2026",
     "reports.advisor.tablesNoMatch": "No matching tables.",
     "reports.advisor.tablesTruncated": "Many tables found; showing the first {count}. Use the search to filter.",
     "reports.advisor.tablesSelected": "{count} selected",
     "reports.advisor.tablesClear": "Clear",
-    "reports.advisor.superTableHint": 'This connection is bound to super table "{name}"; the AI will recommend reports from it.',
+    "reports.advisor.superTableHint": 'This connection has default super table "{name}", selected by default; untick it or add other super tables.',
     "reports.advisor.note": "Extra instructions (optional)",
     "reports.advisor.notePlaceholder": "e.g. focus on voltage trends and alarms",
     "reports.advisor.send": "Send to AI conversation",
@@ -1459,7 +1530,7 @@
     "reports.field.connectionPlaceholder": "Choose a data connection",
     "reports.field.chartType": "Chart type",
     "reports.field.sql": "Read-only SQL",
-    "reports.field.sqlHelp": "One read-only statement (SELECT / WITH / SHOW / DESCRIBE) is allowed. TDengine queries must reference the configured super table. This is an application check, not JOIN/subquery isolation; use a least-privilege read-only database account.",
+    "reports.field.sqlHelp": "One read-only statement (SELECT / WITH / SHOW / DESCRIBE) is allowed. TDengine connects at the database level and can query any super or child table in it. This is an application check, not table-scope, JOIN or subquery isolation; use a least-privilege read-only database account.",
     "reports.field.sqlPlaceholderTd": "SELECT _wstart AS ts, AVG(temp) AS avg_temp\nFROM meters\nWHERE ts >= NOW() - 24h\nINTERVAL(1h)\nORDER BY ts",
     "reports.field.sqlPlaceholderInflux": "SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(value) AS avg_value\nFROM cpu\nWHERE time >= now() - INTERVAL '24 hours'\nGROUP BY 1\nORDER BY 1",
     "reports.field.xField": "X / time column",
@@ -1999,7 +2070,6 @@
     if (!draft.name.trim()) return T(t, "conn.validation.name");
     if (!draft.url.trim()) return T(t, "conn.validation.url");
     if (!draft.database.trim()) return T(t, "conn.validation.database");
-    if (draft.kind === "tdengine" && !draft.superTable.trim()) return T(t, "conn.validation.superTable");
     if (draft.kind === "tdengine" && !draft.username.trim()) return T(t, "conn.validation.username");
     return "";
   }
@@ -2109,7 +2179,7 @@
         setTestResult({
           kind: "ok",
           message: T(t, "conn.testOk", { ms: result.latencyMs }),
-          detail: draft.kind === "tdengine" ? T(t, "conn.testDetailTd", { table: draft.superTable.trim(), fields: result.fieldCount }) : T(t, "conn.testDetailInflux", { database: draft.database.trim() })
+          detail: draft.kind === "tdengine" ? draft.superTable.trim() ? T(t, "conn.testDetailTd", { table: draft.superTable.trim(), fields: result.fieldCount }) : T(t, "conn.testDetailTdDb", { database: draft.database.trim() }) : T(t, "conn.testDetailInflux", { database: draft.database.trim() })
         });
       } catch (err) {
         setTestResult({ kind: "error", message: errorMessage(err) });
@@ -2165,7 +2235,7 @@
           [id]: {
             state: "ok",
             message: T(t, "conn.testOk", { ms: result.latencyMs }),
-            detail: connection && connection.kind === "tdengine" ? T(t, "conn.testDetailTd", { table: connection.superTable, fields: result.fieldCount }) : T(t, "conn.testDetailInflux", { database: connection ? connection.database : "" })
+            detail: connection && connection.kind === "tdengine" ? connection.superTable ? T(t, "conn.testDetailTd", { table: connection.superTable, fields: result.fieldCount }) : T(t, "conn.testDetailTdDb", { database: connection.database }) : T(t, "conn.testDetailInflux", { database: connection ? connection.database : "" })
           }
         }));
       } catch (err) {
@@ -2290,7 +2360,7 @@
             ),
             isTd ? h(
               Field,
-              { label: T(t, "conn.field.superTable") + " *", htmlFor: "ts-conn-stable" },
+              { label: T(t, "conn.field.superTable"), htmlFor: "ts-conn-stable", help: T(t, "conn.field.superTableHelp") },
               h("input", {
                 id: "ts-conn-stable",
                 className: "ts-input",
@@ -2523,7 +2593,7 @@
             "dl",
             { className: "tsMetaGrid" },
             h("div", null, h("dt", null, T(t, "conn.meta.database")), h("dd", null, connection.database)),
-            isTd ? h("div", null, h("dt", null, T(t, "conn.meta.superTable")), h("dd", null, connection.superTable)) : null,
+            isTd && connection.superTable ? h("div", null, h("dt", null, T(t, "conn.meta.superTable")), h("dd", null, connection.superTable)) : null,
             isTd ? h("div", null, h("dt", null, T(t, "conn.meta.username")), h("dd", null, connection.username)) : null,
             h(
               "div",
@@ -2554,6 +2624,52 @@
         );
       }))
     );
+  }
+
+  // shared/dictionary-entries.js
+  function mergeDictionaryEntries(dictionary) {
+    const syncedModels = Array.isArray(dictionary?.models) ? dictionary.models : [];
+    const syncedProperties = Array.isArray(dictionary?.properties) ? dictionary.properties : [];
+    const manual = dictionary?.manual && typeof dictionary.manual === "object" ? dictionary.manual : {};
+    const manualModels = Array.isArray(manual.models) ? manual.models : [];
+    const manualProperties = Array.isArray(manual.properties) ? manual.properties : [];
+    const models = [];
+    const modelIndex = /* @__PURE__ */ new Map();
+    for (const model of syncedModels) {
+      if (!model || typeof model.code !== "string") continue;
+      modelIndex.set(model.code, models.length);
+      models.push({ ...model, origin: "sync", overridesSync: false });
+    }
+    for (const model of manualModels) {
+      if (!model || typeof model.code !== "string") continue;
+      const index = modelIndex.get(model.code);
+      if (index !== void 0) {
+        models[index] = { ...models[index], ...model, origin: "manual", overridesSync: true };
+      } else {
+        modelIndex.set(model.code, models.length);
+        models.push({ ...model, origin: "manual", overridesSync: false });
+      }
+    }
+    const propertyKey = (property) => JSON.stringify([String(property.modelCode ?? ""), String(property.propertyCode ?? "")]);
+    const properties = [];
+    const propertyIndex = /* @__PURE__ */ new Map();
+    for (const property of syncedProperties) {
+      if (!property || typeof property.modelCode !== "string" || typeof property.propertyCode !== "string") continue;
+      propertyIndex.set(propertyKey(property), properties.length);
+      properties.push({ ...property, origin: "sync", overridesSync: false });
+    }
+    for (const property of manualProperties) {
+      if (!property || typeof property.modelCode !== "string" || typeof property.propertyCode !== "string") continue;
+      const key = propertyKey(property);
+      const index = propertyIndex.get(key);
+      if (index !== void 0) {
+        properties[index] = { ...properties[index], ...property, origin: "manual", overridesSync: true };
+      } else {
+        propertyIndex.set(key, properties.length);
+        properties.push({ ...property, origin: "manual", overridesSync: false });
+      }
+    }
+    return { models, properties };
   }
 
   // src/client/thing-model-logic.js
@@ -2732,15 +2848,82 @@
     }
     return { rows, total };
   }
+  var DICTIONARY_DEFAULT_COLUMNS = Object.freeze({
+    model: "thing_model_code",
+    property: "property_code"
+  });
+  function dictionaryColumnsText(dictionary) {
+    const columns = dictionary && dictionary.columns && typeof dictionary.columns === "object" ? dictionary.columns : {};
+    const text = (value, fallback) => Array.isArray(value) ? value.join(", ") : fallback;
+    return {
+      model: text(columns.model, DICTIONARY_DEFAULT_COLUMNS.model),
+      property: text(columns.property, DICTIONARY_DEFAULT_COLUMNS.property)
+    };
+  }
+  function parseDictionaryColumnNames(text) {
+    const names = [];
+    const seen = /* @__PURE__ */ new Set();
+    for (const part of String(text || "").split(/[\r\n,，]+/)) {
+      const name = part.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      names.push(name);
+    }
+    return names;
+  }
+  function dictionaryColumnsPayload(text) {
+    const source = text && typeof text === "object" ? text : {};
+    return {
+      model: parseDictionaryColumnNames(source.model),
+      property: parseDictionaryColumnNames(source.property)
+    };
+  }
+  function manualModelDraft(entry) {
+    return {
+      code: entry && typeof entry.code === "string" ? entry.code : "",
+      name: entry && typeof entry.name === "string" ? entry.name : ""
+    };
+  }
+  function manualPropertyDraft(entry, modelCode = "") {
+    return {
+      modelCode: entry && typeof entry.modelCode === "string" ? entry.modelCode : modelCode,
+      propertyCode: entry && typeof entry.propertyCode === "string" ? entry.propertyCode : "",
+      name: entry && typeof entry.name === "string" ? entry.name : "",
+      unit: entry && typeof entry.unit === "string" ? entry.unit : "",
+      dataType: entry && typeof entry.dataType === "string" ? entry.dataType : "",
+      accessMode: entry && typeof entry.accessMode === "string" ? entry.accessMode : "",
+      description: entry && typeof entry.description === "string" ? entry.description : ""
+    };
+  }
+  function manualModelPayload(draft) {
+    const source = draft && typeof draft === "object" ? draft : {};
+    return { code: String(source.code || ""), name: String(source.name || "") };
+  }
+  function manualPropertyPayload(draft) {
+    const source = draft && typeof draft === "object" ? draft : {};
+    const text = (value) => value === void 0 || value === null ? "" : String(value);
+    return {
+      modelCode: text(source.modelCode),
+      propertyCode: text(source.propertyCode),
+      name: text(source.name),
+      unit: text(source.unit),
+      dataType: text(source.dataType),
+      accessMode: text(source.accessMode),
+      description: text(source.description)
+    };
+  }
   function dictionaryPreviewRows(dictionary, limit = 240) {
+    const merged = mergeDictionaryEntries(dictionary);
     const byModel = /* @__PURE__ */ new Map();
-    for (const property of dictionary.properties || []) {
+    for (const property of merged.properties) {
       if (!byModel.has(property.modelCode)) byModel.set(property.modelCode, []);
       byModel.get(property.modelCode).push(property);
     }
     const rows = [];
     let truncated = false;
-    for (const model of dictionary.models || []) {
+    for (const model of merged.models) {
       const properties = byModel.get(model.code) || [];
       const added = properties.length > 0 ? properties : [null];
       for (const property of added) {
@@ -2756,6 +2939,9 @@
   }
 
   // src/client/thing-models.js
+  function manualPropertyKey(entry) {
+    return JSON.stringify([String(entry?.modelCode ?? ""), String(entry?.propertyCode ?? "")]);
+  }
   function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
     const sources = Array.isArray(data.thingSources) ? data.thingSources : [];
     const connections = Array.isArray(data.connections) ? data.connections : [];
@@ -2775,6 +2961,11 @@
     const [showKey, setShowKey] = useState(false);
     const [syncChoices, setSyncChoices] = useState({});
     const [syncingId, setSyncingId] = useState(null);
+    const [columnDrafts, setColumnDrafts] = useState({});
+    const [savingColumnsId, setSavingColumnsId] = useState(null);
+    const [manualEditor, setManualEditor] = useState(null);
+    const [savingManual, setSavingManual] = useState(false);
+    const [deletingManual, setDeletingManual] = useState(null);
     const [expandedDicts, setExpandedDicts] = useState({});
     const dirty = mode === "form" && JSON.stringify(draft) !== baselineRef.current;
     useLeaveGuard(setLeaveGuard, dirty, T(t, "tm.unsavedConfirm"));
@@ -2926,6 +3117,25 @@
         setRefreshing(false);
       }
     };
+    const columnChoiceFor = (connection, dictionary) => columnDrafts[connection.id] || dictionaryColumnsText(dictionary);
+    const updateColumnDraft = (connection, dictionary, key, value) => {
+      setColumnDrafts((previous) => ({
+        ...previous,
+        [connection.id]: {
+          ...columnChoiceFor(connection, dictionary),
+          ...previous[connection.id] || {},
+          [key]: value
+        }
+      }));
+    };
+    const clearColumnDraft = (connectionId) => {
+      setColumnDrafts((previous) => {
+        if (!(connectionId in previous)) return previous;
+        const next = { ...previous };
+        delete next[connectionId];
+        return next;
+      });
+    };
     const syncDictionary = async (connection) => {
       const dictionary = dictionaries.find((item) => item.connectionId === connection.id);
       const sourceId = syncChoices[connection.id] || (dictionary && sources.some((source2) => source2.id === dictionary.sourceId) ? dictionary.sourceId : "") || (sources[0] ? sources[0].id : "");
@@ -2944,7 +3154,12 @@
       setError("");
       setFlash("");
       try {
-        const result = await callApi(RPC_ACTIONS.THING_SOURCES_SYNC, { sourceId, connectionId: connection.id });
+        const result = await callApi(RPC_ACTIONS.THING_SOURCES_SYNC, {
+          sourceId,
+          connectionId: connection.id,
+          columns: dictionaryColumnsPayload(columnChoiceFor(connection, dictionary))
+        });
+        clearColumnDraft(connection.id);
         setFlash(T(t, "tm.dict.syncDone", {
           models: result.modelCount,
           properties: result.propertyCount,
@@ -2958,16 +3173,100 @@
         setSyncingId(null);
       }
     };
+    const saveDictionaryColumns = async (connection, dictionary) => {
+      setSavingColumnsId(connection.id);
+      setError("");
+      setFlash("");
+      try {
+        await callApi(RPC_ACTIONS.DICTIONARIES_SAVE, {
+          connectionId: connection.id,
+          columns: dictionaryColumnsPayload(columnChoiceFor(connection, dictionary))
+        });
+        clearColumnDraft(connection.id);
+        setFlash(T(t, "tm.dict.columnsSaved", { connection: connection.name }));
+        await onRefresh().catch(() => {
+        });
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setSavingColumnsId(null);
+      }
+    };
     const clearDictionary = async (connection) => {
       if (!confirmDialog(T(t, "tm.dict.confirmClear", { connection: connection.name }))) return;
       setError("");
       try {
         await callApi(RPC_ACTIONS.DICTIONARIES_DELETE, { connectionId: connection.id });
+        if (manualEditor && manualEditor.connectionId === connection.id) setManualEditor(null);
         setFlash(T(t, "tm.dict.cleared", { connection: connection.name }));
         await onRefresh().catch(() => {
         });
       } catch (err) {
         setError(errorMessage(err));
+      }
+    };
+    const openManualModel = (connection, entry) => {
+      setError("");
+      setManualEditor({
+        connectionId: connection.id,
+        kind: "model",
+        original: entry ? { code: entry.code } : null,
+        draft: manualModelDraft(entry)
+      });
+    };
+    const openManualProperty = (connection, entry, modelCode) => {
+      setError("");
+      setManualEditor({
+        connectionId: connection.id,
+        kind: "property",
+        original: entry ? { modelCode: entry.modelCode, propertyCode: entry.propertyCode } : null,
+        draft: manualPropertyDraft(entry, modelCode || "")
+      });
+    };
+    const updateManualDraft = (key, value) => {
+      setManualEditor((previous) => previous ? { ...previous, draft: { ...previous.draft, [key]: value } } : previous);
+    };
+    const closeManualEditor = () => setManualEditor(null);
+    const saveManualEntry = async (event, connection) => {
+      if (event && event.preventDefault) event.preventDefault();
+      if (!manualEditor) return;
+      setSavingManual(true);
+      setError("");
+      setFlash("");
+      try {
+        const kind = manualEditor.kind;
+        await callApi(RPC_ACTIONS.DICTIONARIES_MANUAL_SAVE, {
+          connectionId: connection.id,
+          kind,
+          entry: kind === "model" ? manualModelPayload(manualEditor.draft) : manualPropertyPayload(manualEditor.draft),
+          ...manualEditor.original ? { original: manualEditor.original } : {}
+        });
+        setManualEditor(null);
+        setFlash(T(t, "tm.dict.manualSaved", { connection: connection.name }));
+        await onRefresh().catch(() => {
+        });
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setSavingManual(false);
+      }
+    };
+    const deleteManualEntry = async (connection, kind, payload, label) => {
+      if (!confirmDialog(T(t, "tm.dict.manualDeleteConfirm", { connection: connection.name, name: label }))) return;
+      const key = `${connection.id}:${kind}:${JSON.stringify(payload)}`;
+      setDeletingManual(key);
+      setError("");
+      setFlash("");
+      try {
+        await callApi(RPC_ACTIONS.DICTIONARIES_MANUAL_DELETE, { connectionId: connection.id, kind, ...payload });
+        if (manualEditor && manualEditor.connectionId === connection.id) setManualEditor(null);
+        setFlash(T(t, "tm.dict.manualDeleted", { connection: connection.name }));
+        await onRefresh().catch(() => {
+        });
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setDeletingManual(null);
       }
     };
     if (mode === "form") {
@@ -3717,13 +4016,25 @@
           { className: "tsStaleNote", role: "status" },
           h(Icon, { name: "database", size: 13 }),
           T(t, "tm.dict.connectionEmpty")
-        ) : sources.length === 0 ? h("p", { className: "ts-help" }, T(t, "tm.dict.noSources")) : null,
+        ) : null,
         connections.length > 0 ? h("div", { className: "tsModelDictGrid" }, connections.map((connection) => {
           const dictionary = dictionaries.find((item) => item.connectionId === connection.id);
+          const merged = mergeDictionaryEntries(dictionary);
+          const manual = dictionary && dictionary.manual && typeof dictionary.manual === "object" ? dictionary.manual : {};
+          const manualProperties = Array.isArray(manual.properties) ? manual.properties : [];
+          const syncedPropertyKeys = new Set((dictionary?.properties || []).map((property) => manualPropertyKey(property)));
+          const manualEditorHere = manualEditor && manualEditor.connectionId === connection.id ? manualEditor : null;
           const expanded = Boolean(expandedDicts[connection.id]);
-          const sourceExists = dictionary && sources.some((source) => source.id === dictionary.sourceId);
+          const sourceExists = dictionary && dictionary.sourceId && sources.some((source) => source.id === dictionary.sourceId);
           const choice = syncChoices[connection.id] || (dictionary && sources.some((source) => source.id === dictionary.sourceId) ? dictionary.sourceId : "") || (sources[0] ? sources[0].id : "");
           const preview = expanded && dictionary ? dictionaryPreviewRows(dictionary, 240) : null;
+          const columnChoice = columnChoiceFor(connection, dictionary);
+          const manualPropertiesByModel = /* @__PURE__ */ new Map();
+          for (const property of manualProperties) {
+            if (!manualPropertiesByModel.has(property.modelCode)) manualPropertiesByModel.set(property.modelCode, []);
+            manualPropertiesByModel.get(property.modelCode).push(property);
+          }
+          const orphanManualProperties = manualProperties.filter((property) => !merged.models.some((model) => model.code === property.modelCode));
           return h(
             "article",
             { key: connection.id, className: "tsCard tsModelDictCard" },
@@ -3742,10 +4053,10 @@
                 dictionary ? h(
                   "p",
                   { className: "tsCardDesc" },
-                  T(t, "tm.dict.sourceValue", {
+                  dictionary.sourceId || dictionary.sourceName ? T(t, "tm.dict.sourceValue", {
                     source: dictionary.sourceName || T(t, "unknown"),
                     status: sourceExists ? "" : ` \xB7 ${T(t, "tm.dict.sourceMissing")}`
-                  })
+                  }) : T(t, "tm.dict.manualOnly")
                 ) : h("p", { className: "tsCardDesc" }, T(t, "tm.dict.empty"))
               ),
               dictionary ? h(
@@ -3766,14 +4077,14 @@
             dictionary ? h(
               "dl",
               { className: "tsMetaGrid" },
-              h("div", null, h("dt", null, T(t, "tm.dict.modelCount")), h("dd", null, (dictionary.models || []).length)),
-              h("div", null, h("dt", null, T(t, "tm.dict.propertyCount")), h("dd", null, (dictionary.properties || []).length)),
-              h(
+              h("div", null, h("dt", null, T(t, "tm.dict.modelCount")), h("dd", null, merged.models.length)),
+              h("div", null, h("dt", null, T(t, "tm.dict.propertyCount")), h("dd", null, merged.properties.length)),
+              dictionary.syncedAt ? h(
                 "div",
                 null,
                 h("dt", null, T(t, "tm.dict.syncedAt")),
                 h("dd", null, new Date(dictionary.syncedAt).toLocaleString())
-              )
+              ) : null
             ) : null,
             sources.length > 0 ? h(
               "div",
@@ -3800,6 +4111,354 @@
                 T(t, syncingId === connection.id ? "tm.dict.syncing" : "tm.dict.sync")
               )
             ) : null,
+            h(
+              "div",
+              { className: "tsModelColumnEditor" },
+              h(
+                "div",
+                { className: "tsModelColumnGrid" },
+                h(Field, {
+                  label: T(t, "tm.dict.modelColumns"),
+                  htmlFor: `ts-tm-dict-model-${connection.id}`
+                }, h("input", {
+                  id: `ts-tm-dict-model-${connection.id}`,
+                  className: "ts-input",
+                  type: "text",
+                  value: columnChoice.model,
+                  placeholder: "thing_model_code",
+                  spellCheck: false,
+                  autoComplete: "off",
+                  onChange: (event) => updateColumnDraft(connection, dictionary, "model", event.target.value)
+                })),
+                h(Field, {
+                  label: T(t, "tm.dict.propertyColumns"),
+                  htmlFor: `ts-tm-dict-property-${connection.id}`
+                }, h("input", {
+                  id: `ts-tm-dict-property-${connection.id}`,
+                  className: "ts-input",
+                  type: "text",
+                  value: columnChoice.property,
+                  placeholder: "property_code",
+                  spellCheck: false,
+                  autoComplete: "off",
+                  onChange: (event) => updateColumnDraft(connection, dictionary, "property", event.target.value)
+                }))
+              ),
+              h(
+                "div",
+                { className: "tsModelColumnActions" },
+                h("p", { className: "ts-help" }, T(t, "tm.dict.columnsHelp")),
+                dictionary ? h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "ts-btn ts-btnSmall",
+                    disabled: savingColumnsId === connection.id,
+                    onClick: () => saveDictionaryColumns(connection, dictionary)
+                  },
+                  savingColumnsId === connection.id ? h(Spinner) : h(Icon, { name: "check", size: 14 }),
+                  T(t, savingColumnsId === connection.id ? "tm.dict.savingColumns" : "tm.dict.saveColumns")
+                ) : null
+              )
+            ),
+            h(
+              "div",
+              { className: "tsModelManualBlock" },
+              h(
+                "div",
+                { className: "tsModelManualHead" },
+                h("h5", { className: "tsModelPreviewTitle" }, T(t, "tm.dict.manualTitle")),
+                h(
+                  "div",
+                  { className: "tsModelManualButtons" },
+                  h("button", {
+                    type: "button",
+                    className: "ts-btn ts-btnSmall",
+                    onClick: () => openManualModel(connection, null)
+                  }, h(Icon, { name: "plus", size: 13 }), T(t, "tm.dict.addManualModel"))
+                )
+              ),
+              manualEditorHere ? h(
+                "form",
+                {
+                  className: "tsModelManualForm",
+                  onSubmit: (event) => saveManualEntry(event, connection),
+                  noValidate: true
+                },
+                h(
+                  "h6",
+                  { className: "tsModelManualFormTitle" },
+                  T(t, manualEditorHere.kind === "model" ? manualEditorHere.original ? "tm.dict.manualEditModelTitle" : "tm.dict.manualAddModelTitle" : manualEditorHere.original ? "tm.dict.manualEditPropertyTitle" : "tm.dict.manualAddPropertyTitle")
+                ),
+                manualEditorHere.kind === "model" ? h(
+                  "div",
+                  { className: "tsModelColumnGrid" },
+                  h(Field, {
+                    label: T(t, "tm.dict.manualModelCode") + " *",
+                    htmlFor: `ts-tm-manual-model-code-${connection.id}`
+                  }, h("input", {
+                    id: `ts-tm-manual-model-code-${connection.id}`,
+                    className: "ts-input",
+                    type: "text",
+                    value: manualEditorHere.draft.code,
+                    maxLength: 256,
+                    spellCheck: false,
+                    autoComplete: "off",
+                    onChange: (event) => updateManualDraft("code", event.target.value)
+                  })),
+                  h(Field, {
+                    label: T(t, "tm.dict.manualModelName") + " *",
+                    htmlFor: `ts-tm-manual-model-name-${connection.id}`
+                  }, h("input", {
+                    id: `ts-tm-manual-model-name-${connection.id}`,
+                    className: "ts-input",
+                    type: "text",
+                    value: manualEditorHere.draft.name,
+                    maxLength: 500,
+                    spellCheck: false,
+                    autoComplete: "off",
+                    onChange: (event) => updateManualDraft("name", event.target.value)
+                  }))
+                ) : h(
+                  "div",
+                  { className: "tsModelMapGrid" },
+                  h(Field, {
+                    label: T(t, "tm.dict.manualPropertyModel") + " *",
+                    htmlFor: `ts-tm-manual-prop-model-${connection.id}`
+                  }, h("select", {
+                    id: `ts-tm-manual-prop-model-${connection.id}`,
+                    className: "ts-input ts-select",
+                    value: manualEditorHere.draft.modelCode,
+                    onChange: (event) => updateManualDraft("modelCode", event.target.value)
+                  }, merged.models.map((model) => h(
+                    "option",
+                    { key: model.code, value: model.code },
+                    `${model.name} (${model.code})`
+                  )))),
+                  h(Field, {
+                    label: T(t, "tm.dict.manualPropertyCode") + " *",
+                    htmlFor: `ts-tm-manual-prop-code-${connection.id}`
+                  }, h("input", {
+                    id: `ts-tm-manual-prop-code-${connection.id}`,
+                    className: "ts-input",
+                    type: "text",
+                    value: manualEditorHere.draft.propertyCode,
+                    maxLength: 256,
+                    spellCheck: false,
+                    autoComplete: "off",
+                    onChange: (event) => updateManualDraft("propertyCode", event.target.value)
+                  })),
+                  h(Field, {
+                    label: T(t, "tm.dict.manualPropertyName") + " *",
+                    htmlFor: `ts-tm-manual-prop-name-${connection.id}`
+                  }, h("input", {
+                    id: `ts-tm-manual-prop-name-${connection.id}`,
+                    className: "ts-input",
+                    type: "text",
+                    value: manualEditorHere.draft.name,
+                    maxLength: 500,
+                    onChange: (event) => updateManualDraft("name", event.target.value)
+                  })),
+                  h(Field, {
+                    label: T(t, "tm.dict.manualUnit"),
+                    htmlFor: `ts-tm-manual-prop-unit-${connection.id}`
+                  }, h("input", {
+                    id: `ts-tm-manual-prop-unit-${connection.id}`,
+                    className: "ts-input",
+                    type: "text",
+                    value: manualEditorHere.draft.unit,
+                    maxLength: 100,
+                    spellCheck: false,
+                    autoComplete: "off",
+                    onChange: (event) => updateManualDraft("unit", event.target.value)
+                  })),
+                  h(Field, {
+                    label: T(t, "tm.dict.manualDataType"),
+                    htmlFor: `ts-tm-manual-prop-datatype-${connection.id}`
+                  }, h("input", {
+                    id: `ts-tm-manual-prop-datatype-${connection.id}`,
+                    className: "ts-input",
+                    type: "text",
+                    value: manualEditorHere.draft.dataType,
+                    maxLength: 100,
+                    spellCheck: false,
+                    autoComplete: "off",
+                    onChange: (event) => updateManualDraft("dataType", event.target.value)
+                  })),
+                  h(Field, {
+                    label: T(t, "tm.dict.manualAccessMode"),
+                    htmlFor: `ts-tm-manual-prop-access-${connection.id}`
+                  }, h("input", {
+                    id: `ts-tm-manual-prop-access-${connection.id}`,
+                    className: "ts-input",
+                    type: "text",
+                    value: manualEditorHere.draft.accessMode,
+                    maxLength: 100,
+                    spellCheck: false,
+                    autoComplete: "off",
+                    onChange: (event) => updateManualDraft("accessMode", event.target.value)
+                  })),
+                  h(Field, {
+                    label: T(t, "tm.dict.manualDescription"),
+                    htmlFor: `ts-tm-manual-prop-desc-${connection.id}`
+                  }, h("input", {
+                    id: `ts-tm-manual-prop-desc-${connection.id}`,
+                    className: "ts-input",
+                    type: "text",
+                    value: manualEditorHere.draft.description,
+                    maxLength: 1e3,
+                    onChange: (event) => updateManualDraft("description", event.target.value)
+                  }))
+                ),
+                h(
+                  "div",
+                  { className: "tsModelManualFormActions" },
+                  h(
+                    "button",
+                    {
+                      type: "submit",
+                      className: "ts-btn ts-btnPrimary ts-btnSmall",
+                      disabled: savingManual
+                    },
+                    savingManual ? h(Spinner) : h(Icon, { name: "check", size: 14 }),
+                    T(t, savingManual ? "tm.dict.savingManual" : "save")
+                  ),
+                  h("button", {
+                    type: "button",
+                    className: "ts-btn ts-btnSmall",
+                    onClick: closeManualEditor
+                  }, T(t, "cancel"))
+                )
+              ) : null,
+              merged.models.length === 0 && manualProperties.length === 0 ? h("p", { className: "ts-help" }, T(t, "tm.dict.manualEmpty")) : h(
+                "div",
+                { className: "tsModelManualList" },
+                merged.models.map((model) => {
+                  const modelProperties = manualPropertiesByModel.get(model.code) || [];
+                  return h(
+                    "div",
+                    { key: `model:${model.code}`, className: "tsModelManualGroup" },
+                    h(
+                      "div",
+                      { className: "tsModelManualItem tsModelManualModelRow" },
+                      h(
+                        "div",
+                        { className: "tsModelManualInfo" },
+                        h("strong", null, model.name),
+                        h("span", { className: "tsModelCode" }, model.code),
+                        model.origin === "manual" ? h(
+                          "span",
+                          { className: "tsBadge" },
+                          T(t, model.overridesSync ? "tm.dict.originOverride" : "tm.dict.originManual")
+                        ) : null
+                      ),
+                      h(
+                        "div",
+                        { className: "tsModelManualItemActions" },
+                        h("button", {
+                          type: "button",
+                          className: "ts-btn ts-btnSmall",
+                          onClick: () => openManualProperty(connection, null, model.code)
+                        }, h(Icon, { name: "plus", size: 13 }), T(t, "tm.dict.addManualProperty")),
+                        model.origin === "manual" ? h(
+                          React.Fragment,
+                          null,
+                          h("button", {
+                            type: "button",
+                            className: "ts-btn ts-btnSmall",
+                            onClick: () => openManualModel(connection, model)
+                          }, T(t, "edit")),
+                          h("button", {
+                            type: "button",
+                            className: "ts-btn ts-btnSmall ts-btnDanger",
+                            disabled: deletingManual === `${connection.id}:model:${JSON.stringify({ code: model.code })}`,
+                            onClick: () => deleteManualEntry(connection, "model", { code: model.code }, model.name)
+                          }, T(t, "delete"))
+                        ) : null
+                      )
+                    ),
+                    modelProperties.length > 0 ? h("div", { className: "tsModelManualChildren" }, modelProperties.map((property) => h(
+                      "div",
+                      {
+                        key: `property:${manualPropertyKey(property)}`,
+                        className: "tsModelManualItem tsModelManualChild"
+                      },
+                      h(
+                        "div",
+                        { className: "tsModelManualInfo" },
+                        h("strong", null, property.name),
+                        h("span", { className: "tsModelCode" }, property.propertyCode),
+                        h(
+                          "span",
+                          { className: "tsBadge" },
+                          T(t, syncedPropertyKeys.has(manualPropertyKey(property)) ? "tm.dict.originOverride" : "tm.dict.originManual")
+                        )
+                      ),
+                      h(
+                        "div",
+                        { className: "tsModelManualItemActions" },
+                        h("button", {
+                          type: "button",
+                          className: "ts-btn ts-btnSmall",
+                          onClick: () => openManualProperty(connection, property, property.modelCode)
+                        }, T(t, "edit")),
+                        h("button", {
+                          type: "button",
+                          className: "ts-btn ts-btnSmall ts-btnDanger",
+                          disabled: deletingManual === `${connection.id}:property:${JSON.stringify({
+                            modelCode: property.modelCode,
+                            propertyCode: property.propertyCode
+                          })}`,
+                          onClick: () => deleteManualEntry(connection, "property", {
+                            modelCode: property.modelCode,
+                            propertyCode: property.propertyCode
+                          }, property.name)
+                        }, T(t, "delete"))
+                      )
+                    ))) : null
+                  );
+                }),
+                orphanManualProperties.map((property) => h(
+                  "div",
+                  {
+                    key: `property:${manualPropertyKey(property)}`,
+                    className: "tsModelManualItem"
+                  },
+                  h(
+                    "div",
+                    { className: "tsModelManualInfo" },
+                    h("strong", null, property.name),
+                    h("span", { className: "tsModelCode" }, `${property.modelCode} / ${property.propertyCode}`),
+                    h(
+                      "span",
+                      { className: "tsBadge" },
+                      T(t, syncedPropertyKeys.has(manualPropertyKey(property)) ? "tm.dict.originOverride" : "tm.dict.originManual")
+                    )
+                  ),
+                  h(
+                    "div",
+                    { className: "tsModelManualItemActions" },
+                    h("button", {
+                      type: "button",
+                      className: "ts-btn ts-btnSmall",
+                      onClick: () => openManualProperty(connection, property, property.modelCode)
+                    }, T(t, "edit")),
+                    h("button", {
+                      type: "button",
+                      className: "ts-btn ts-btnSmall ts-btnDanger",
+                      disabled: deletingManual === `${connection.id}:property:${JSON.stringify({
+                        modelCode: property.modelCode,
+                        propertyCode: property.propertyCode
+                      })}`,
+                      onClick: () => deleteManualEntry(connection, "property", {
+                        modelCode: property.modelCode,
+                        propertyCode: property.propertyCode
+                      }, property.name)
+                    }, T(t, "delete"))
+                  )
+                ))
+              )
+            ),
             preview && preview.rows.length > 0 ? h(
               "div",
               null,
@@ -3818,8 +4477,32 @@
                   h("tbody", null, preview.rows.map((row, index) => h(
                     "tr",
                     { key: index },
-                    h("td", null, h("span", null, row.model.name), h("span", { className: "tsModelCode" }, row.model.code)),
-                    row.property ? h("td", null, row.property.name, h("span", { className: "tsModelCode" }, row.property.propertyCode)) : h("td", null, "\u2014"),
+                    h(
+                      "td",
+                      null,
+                      h(
+                        "span",
+                        null,
+                        row.model.name,
+                        row.model.origin === "manual" ? h(
+                          "span",
+                          { className: "tsBadge tsModelOriginBadge" },
+                          T(t, row.model.overridesSync ? "tm.dict.originOverride" : "tm.dict.originManual")
+                        ) : null
+                      ),
+                      h("span", { className: "tsModelCode" }, row.model.code)
+                    ),
+                    row.property ? h(
+                      "td",
+                      null,
+                      row.property.name,
+                      row.property.origin === "manual" ? h(
+                        "span",
+                        { className: "tsBadge tsModelOriginBadge" },
+                        T(t, row.property.overridesSync ? "tm.dict.originOverride" : "tm.dict.originManual")
+                      ) : null,
+                      h("span", { className: "tsModelCode" }, row.property.propertyCode)
+                    ) : h("td", null, "\u2014"),
                     h("td", null, row.property && row.property.unit ? row.property.unit : "\u2014"),
                     h("td", null, row.property && row.property.dataType ? row.property.dataType : "\u2014"),
                     h("td", null, row.property && row.property.accessMode ? row.property.accessMode : "\u2014")
@@ -4185,12 +4868,39 @@
     }
     return `M ${point(outerRadius, startAngle)} A ${outerRadius.toFixed(2)} ${outerRadius.toFixed(2)} 0 ${largeArc} 1 ${point(outerRadius, endAngle)} L ${point(innerRadius, endAngle)} A ${innerRadius.toFixed(2)} ${innerRadius.toFixed(2)} 0 ${largeArc} 0 ${point(innerRadius, startAngle)} Z`;
   }
+  function nearestModelIndex(modelIndexes, propertyIndex) {
+    let best = -1;
+    let bestDistance = Infinity;
+    for (const modelIndex of modelIndexes) {
+      const distance = Math.abs(modelIndex - propertyIndex);
+      if (distance < bestDistance) {
+        best = modelIndex;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+  function labelColumnIndexes(label, columns) {
+    const configured = label && label.columns && typeof label.columns === "object" ? label.columns : null;
+    const valid = (value) => Array.isArray(value) ? value.filter((index) => Number.isInteger(index) && index >= 0 && index < columns.length) : null;
+    let modelIndexes = configured ? valid(configured.model) : null;
+    let propertyIndexes = configured ? valid(configured.property) : null;
+    if (modelIndexes === null && propertyIndexes === null) {
+      modelIndexes = [];
+      propertyIndexes = [];
+      columns.forEach((column, index) => {
+        const name = String(column?.name || "").toLowerCase();
+        if (name === "thing_model_code") modelIndexes.push(index);
+        else if (name === "property_code") propertyIndexes.push(index);
+      });
+    }
+    return { modelIndexes: modelIndexes || [], propertyIndexes: propertyIndexes || [] };
+  }
   function applyDictionaryLabels(result) {
     if (!result || !Array.isArray(result.columns) || !Array.isArray(result.rows) || !result.labels) return result;
     const label = result.labels;
-    const modelIndex = result.columns.findIndex((column) => String(column.name || "").toLowerCase() === "thing_model_code");
-    const propertyIndex = result.columns.findIndex((column) => String(column.name || "").toLowerCase() === "property_code");
-    if (modelIndex < 0 && propertyIndex < 0) return result;
+    const { modelIndexes, propertyIndexes } = labelColumnIndexes(label, result.columns);
+    if (modelIndexes.length === 0 && propertyIndexes.length === 0) return result;
     const modelNames = new Map(Array.isArray(label.models) ? label.models : []);
     const propertyNames = new Map((Array.isArray(label.properties) ? label.properties : []).map((entry) => [`${entry[0]}\0${entry[1]}`, entry[2]]));
     const globalProperties = new Map(Array.isArray(label.globalProperties) ? label.globalProperties : []);
@@ -4201,14 +4911,19 @@
       const copy = () => {
         if (next === row) next = row.slice();
       };
-      const rawModel = modelIndex >= 0 ? row[modelIndex] : void 0;
-      const rawProperty = propertyIndex >= 0 ? row[propertyIndex] : void 0;
-      if (modelIndex >= 0 && typeof rawModel === "string" && modelNames.has(rawModel)) {
-        copy();
-        next[modelIndex] = modelNames.get(rawModel);
-        changed = true;
+      for (const modelIndex of modelIndexes) {
+        const rawModel = row[modelIndex];
+        if (typeof rawModel === "string" && modelNames.has(rawModel)) {
+          copy();
+          next[modelIndex] = modelNames.get(rawModel);
+          changed = true;
+        }
       }
-      if (propertyIndex >= 0 && typeof rawProperty === "string") {
+      for (const propertyIndex of propertyIndexes) {
+        const rawProperty = row[propertyIndex];
+        if (typeof rawProperty !== "string") continue;
+        const modelIndex = nearestModelIndex(modelIndexes, propertyIndex);
+        const rawModel = modelIndex >= 0 ? row[modelIndex] : void 0;
         let name;
         if (typeof rawModel === "string") name = propertyNames.get(`${rawModel}\0${rawProperty}`);
         if (name === void 0) name = globalProperties.get(rawProperty);
@@ -6825,7 +7540,7 @@ ${formatValue(value)}`;
       const connection = connectionById.get(connectionId);
       setAdvisorTables([]);
       setAdvisorTableSearch("");
-      if (!connection || connection.kind === "tdengine") {
+      if (!connection) {
         setAdvisorTablesState(EMPTY_ADVISOR_TABLES);
         return;
       }
@@ -6843,6 +7558,11 @@ ${formatValue(value)}`;
           tableCount,
           truncated: Boolean(result && result.truncated)
         });
+        const defaultTable = connection.kind === "tdengine" ? connection.superTable || "" : "";
+        if (defaultTable) {
+          const match = tables.find((name) => name.toLowerCase() === defaultTable.toLowerCase());
+          if (match) setAdvisorTables([match]);
+        }
       }).catch((err) => {
         if (seq !== advisorTablesSeqRef.current || controller.signal.aborted || err && err.name === "AbortError") return;
         setAdvisorTablesState({ ...EMPTY_ADVISOR_TABLES, error: errorMessage(err) });
@@ -6890,7 +7610,7 @@ ${formatValue(value)}`;
       }
       setAdvisorSending(true);
       setAdvisorError("");
-      const tableScope = connection.kind === "tdengine" ? [] : advisorTableScope(advisorTables);
+      const tableScope = advisorTableScope(advisorTables);
       try {
         const result = await sendPromptToCurrentSession(advisorPrompt(connection, tableScope, advisorNote, t));
         if (result.ok) {
@@ -7480,16 +8200,18 @@ ${formatValue(value)}`;
     }
     const advisorConnection = connectionById.get(advisorConnectionId) || null;
     const advisorIsTdengine = advisorConnection ? advisorConnection.kind === "tdengine" : false;
+    const advisorDefaultTable = advisorIsTdengine && advisorConnection ? advisorConnection.superTable || "" : "";
+    const advisorTablesLabel = T(t, advisorIsTdengine ? "reports.advisor.tablesTd" : "reports.advisor.tables");
     const advisorTableQuery = advisorTableSearch.trim().toLowerCase();
     const visibleAdvisorTables = advisorTableQuery === "" ? advisorTablesState.tables : advisorTablesState.tables.filter((name) => name.toLowerCase().includes(advisorTableQuery));
     const advisorTableLimitReached = advisorTables.length >= REPORT_ADVISOR_MAX_TABLES;
-    const advisorTablePicker = advisorIsTdengine ? advisorConnection && advisorConnection.superTable ? h("p", { className: "ts-help" }, T(t, "reports.advisor.superTableHint", { name: advisorConnection.superTable })) : null : h(
+    const advisorTablePicker = h(
       "div",
       { className: "tsAdvisorTables" },
       h(
         "div",
         { className: "tsAdvisorTablesHead" },
-        h("div", { className: "ts-label" }, T(t, "reports.advisor.tables")),
+        h("div", { className: "ts-label" }, advisorTablesLabel),
         advisorTables.length > 0 ? h("span", { className: "tsAdvisorTablesCount" }, T(t, "reports.advisor.tablesSelected", { count: advisorTables.length })) : null,
         advisorTables.length > 0 ? h("button", {
           type: "button",
@@ -7498,13 +8220,14 @@ ${formatValue(value)}`;
           disabled: advisorSending
         }, T(t, "reports.advisor.tablesClear")) : null
       ),
-      h("p", { className: "ts-help" }, T(t, "reports.advisor.tablesHelp", { max: REPORT_ADVISOR_MAX_TABLES })),
+      advisorDefaultTable && !advisorTablesState.error ? h("p", { className: "ts-help" }, T(t, "reports.advisor.superTableHint", { name: advisorDefaultTable })) : null,
+      h("p", { className: "ts-help" }, T(t, advisorIsTdengine ? "reports.advisor.tablesHelpTd" : "reports.advisor.tablesHelp", { max: REPORT_ADVISOR_MAX_TABLES })),
       advisorTablesState.loading ? h(
         "div",
         { className: "tsAdvisorTablesState", role: "status" },
         h(Spinner),
         h("span", null, T(t, "reports.advisor.tablesLoading"))
-      ) : advisorTablesState.error ? h("p", { className: "ts-help tsDangerText" }, T(t, "reports.advisor.tablesError", { message: advisorTablesState.error })) : advisorTablesState.tables.length === 0 ? h("p", { className: "ts-help" }, T(t, "reports.advisor.tablesEmpty")) : [
+      ) : advisorTablesState.error ? h("p", { className: "ts-help tsDangerText" }, T(t, "reports.advisor.tablesError", { message: advisorTablesState.error })) : advisorTablesState.tables.length === 0 ? h("p", { className: "ts-help" }, T(t, advisorIsTdengine ? "reports.advisor.tablesEmptyTd" : "reports.advisor.tablesEmpty")) : [
         advisorTablesState.tables.length > REPORT_ADVISOR_MAX_TABLES ? h("input", {
           key: "search",
           type: "search",
@@ -7521,7 +8244,7 @@ ${formatValue(value)}`;
             key: "grid",
             className: "ts-checkGrid tsAdvisorTablesGrid",
             role: "group",
-            "aria-label": T(t, "reports.advisor.tables")
+            "aria-label": advisorTablesLabel
           },
           visibleAdvisorTables.length === 0 ? h("p", { className: "ts-help" }, T(t, "reports.advisor.tablesNoMatch")) : visibleAdvisorTables.map((name) => {
             const checked = advisorTables.includes(name);
@@ -9813,6 +10536,28 @@ ${formatValue(value)}`;
 .tsModelDictCard { min-width: 0; }
 .tsModelSyncRow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; min-width: 0; padding-top: 2px; }
 .tsModelSyncRow .ts-field { flex: 1 1 220px; }
+.tsModelColumnEditor { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding-top: 2px; }
+.tsModelColumnGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 14px; min-width: 0; }
+.tsModelColumnGrid .ts-field { min-width: 0; }
+.tsModelColumnActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.tsModelColumnActions .ts-help { flex: 1 1 220px; min-width: 0; }
+.tsModelManualBlock { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--ts-ui-border-l1); }
+.tsModelManualHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.tsModelManualButtons { display: flex; flex-wrap: wrap; gap: 6px; }
+.tsModelManualForm { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-base); }
+.tsModelManualFormTitle { margin: 0; font-size: 12.5px; line-height: 1.4; font-weight: 600; }
+.tsModelManualFormActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.tsModelManualList { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tsModelManualGroup { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tsModelManualItem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; padding: 8px 10px; border: 1px solid var(--ts-ui-border-l1); border-radius: 8px; background: var(--ts-ui-bg-base); }
+.tsModelManualModelRow { border-color: var(--ts-ui-border-l2); }
+.tsModelManualChildren { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-left: 14px; padding-left: 12px; border-left: 2px solid var(--ts-ui-border-l1); }
+.tsModelManualChild { background: color-mix(in srgb, var(--ts-ui-bg-base) 72%, transparent); }
+.tsModelManualInfo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.tsModelManualInfo strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.tsModelManualInfo .tsModelCode { display: inline; margin-top: 0; }
+.tsModelManualItemActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tsModelOriginBadge { margin-left: 4px; }
 .tsModelSourceCard .tsMetaGrid { min-height: 60px; }
 .tsModelSourceCard .ts-help { margin: 0; }
 /* Connection cards share the square report-card footprint so the grid reads as even tiles.

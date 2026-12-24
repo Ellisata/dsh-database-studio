@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Database Studio",
-    "description": "Connect TDengine 3.x and InfluxDB 3, give the AI read-only query tools, and build report and drag-and-drop dashboards. Open Database Studio from the left navigation: configure time-series connections, configure an OpenAPI thing-model source and sync its code dictionary, save SQL and charts in Reports, then drag reports into dashboards. Passwords, tokens and OpenAPI keys stay in the DSH credential store. The AI tools return raw query results and only accept one read-only SQL statement, with timeouts, a row cap, and a TDengine super-table reference check. Only HTTP(S) REST connections are supported and plain HTTP is warned about; live queries need a reachable server and read credentials."
+    "description": "Connect TDengine 3.x and InfluxDB 3, give the AI read-only query tools, and build report and drag-and-drop dashboards. Open Database Studio from the left navigation: configure time-series connections (TDengine connects at the database level with an optional default super table), configure an OpenAPI thing-model source and sync its code dictionary, save SQL and charts in Reports, then drag reports into dashboards. Passwords, tokens and OpenAPI keys stay in the DSH credential store. The AI tools return raw query results and only accept one read-only SQL statement, with timeouts and a row cap. Only HTTP(S) REST connections are supported and plain HTTP is warned about; live queries need a reachable server and read credentials."
   }
 }

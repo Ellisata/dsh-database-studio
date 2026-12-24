@@ -44,7 +44,7 @@ In DSH open **Database Studio → Connections → Add connection**, paste the pr
 - **Dashboard advisor skill**: ships a `db-dashboard-advisor` skill (invoke explicitly with `/db-dashboard-advisor`) that only composes saved reports, proposes dashboard plans under the 12-column grid, chart-size, theme and refresh-interval rules, and submits them to the Dashboards page's "AI dashboard suggestions (pending)" area where real previews are rendered; dashboards are saved only after the user confirms. The Dashboards page also has an **AI dashboard suggestions** button that lets the user scope up to 12 saved reports plus extra instructions and sends the `/db-dashboard-advisor` prompt in a new AI conversation.
 - **Reports and charts**: write read-only SQL, run a live query preview and save reports; the reports page and dashboard report drawer support keyword search over name/description/SQL plus connection and chart-type filters, sorted by last update or name; 19 chart types, all rendered with hand-written SVG and no charting library dependency.
 - **Drag-and-drop dashboards**: 12-column grid for dragging, moving, swapping and resizing widgets; classic light, four light presets, five cockpit aurora styles and advanced custom colors; optional per-dashboard auto-refresh interval.
-- **Thing models and code dictionaries**: configure thing-model OpenAPI sources, transform responses with field mapping or JSONata into a fixed shape, and sync them into a per-connection code dictionary; `thing_model_code` and `property_code` result columns display Chinese names.
+- **Thing models and code dictionaries**: configure thing-model OpenAPI sources, transform responses with field mapping or JSONata into a fixed shape, and sync them into a per-connection code dictionary; models and properties can also be added or edited manually (manual entries win on the same key and survive sync); `thing_model_code` and `property_code` result columns display Chinese names by default, and each connection can customize which column names to translate.
 - **Security and storage**: credentials live only in the DSH credential store; state lives in `$DSH_HOME/dsh-database-studio/store.sqlite` (Node's built-in `node:sqlite`).
 
 ## Install
@@ -92,7 +92,7 @@ After installing and enabling the plugin, click **Database Studio** in the left 
 3. **Dashboards**: create a dashboard, enter edit mode and drag reports from the left drawer onto grid cells; drag to move, swap positions and resize, choose a style and auto-refresh interval, then click **Finish and save**.
 4. **Thing models**: configure thing-model OpenAPI sources, test them, and sync them into a data connection's code dictionary.
 5. Talk to the AI agent directly, for example: "Use Database Studio to look at the configured meter data, compute yesterday's hourly average voltage and show me the trend". The AI calls `db_list_connections` → `db_describe` → `db_query`; it can call `db_save_report` when you want a draggable chart saved.
-6. Ask the AI for report suggestions: on the **Reports** tab click **AI report suggestions**, pick the target connection (InfluxDB 3 connections can also pick up to 8 tables from the database to scope the request; leave empty and the AI chooses) — optionally add extra instructions — and click **Send to AI conversation**; the plugin starts a new AI conversation with the `/db-report-advisor` prompt, where the AI inspects the table structure and data distribution and proposes chart types, SQL and a "why it fits" reason, submitting candidates to the Reports page's "AI suggestions (pending)" area — there you see a real chart preview for each suggestion and click **Save as report** to turn it into a saved report. You can also type `/db-report-advisor` directly in the conversation.
+6. Ask the AI for report suggestions: on the **Reports** tab click **AI report suggestions**, pick the target connection (both TDengine and InfluxDB 3 connections list tables from the database that you can multi-select up to 8 to scope the request; leave empty and the AI chooses; a TDengine default super table starts selected) — optionally add extra instructions — and click **Send to AI conversation**; the plugin starts a new AI conversation with the `/db-report-advisor` prompt, where the AI inspects the table structure and data distribution and proposes chart types, SQL and a "why it fits" reason, submitting candidates to the Reports page's "AI suggestions (pending)" area — there you see a real chart preview for each suggestion and click **Save as report** to turn it into a saved report. You can also type `/db-report-advisor` directly in the conversation.
 7. Ask the AI for dashboard suggestions: on the **Dashboards** tab click **AI dashboard suggestions**, optionally pick up to 12 saved reports (leave empty and the AI chooses) and add extra instructions, then click **Send to AI conversation**; the plugin starts a new AI conversation with the `/db-dashboard-advisor` prompt, where the AI proposes a dashboard name, theme, refresh interval, widget list and layout reasons, submitting candidates to the Dashboards page's "AI dashboard suggestions (pending)" area — there you see a live preview of every widget and click **Save as dashboard** to turn the plan into a saved dashboard. You can also type `/db-dashboard-advisor` directly in the conversation.
 
 See [docs/guide.en.md](docs/guide.en.md) for per-chart options, thing-model pagination details and examples, and dashboard layout/colors/auto-refresh rules.
@@ -101,15 +101,17 @@ See [docs/guide.en.md](docs/guide.en.md) for per-chart options, thing-model pagi
 
 | Type | Required settings | Authentication | HTTP endpoint used |
 | --- | --- | --- | --- |
-| TDengine 3.x | Base address, database name, super table name, username | Username + password (Basic) | `POST <address>/rest/sql/<database>` (taosAdapter, default port 6041) |
+| TDengine 3.x | Base address, database name, username; the default super table is optional | Username + password (Basic) | `POST <address>/rest/sql/<database>` (taosAdapter, default port 6041) |
 | InfluxDB 3 | Base address, database name | Optional Bearer token | `POST <address>/api/v3/query_sql` (default port 8181) |
+
+TDengine connections are database-level and can query any super or child table in the database; the default super table is only the first choice for schema description and AI report suggestions.
 
 Enter the HTTP(S) base address; endpoint suffixes added by mistake are stripped before saving. Only `http://` and `https://` are supported — WebSocket, native connectors, and Flight/gRPC are not. When a non-local address uses `http://`, the form shows a plaintext warning and asks for confirmation before saving.
 
 ## Tools for the AI
 
-- `db_list_connections`: lists connection id, name, kind, database and TDengine super table; never returns passwords or tokens.
-- `db_describe`: shows the columns of the configured TDengine super table, or InfluxDB 3 user tables and columns.
+- `db_list_connections`: lists connection id, name, kind, database and the optional TDengine default super table; never returns passwords or tokens.
+- `db_describe`: without `table`, shows the columns of the TDengine default super table (or lists the database's super tables when none is configured) or lists InfluxDB 3 user tables; with `table`, returns that table's columns.
 - `db_query`: runs one read-only SQL statement and returns `columns`, `rows`, `rowCount`, `truncated`, `elapsedMs`; at most 200 rows (pass `maxRows` 1–200).
 - `db_list_reports`: searches saved reports by keyword (name, description, SQL, chart type, connection name/database), connection and chart type; returns metadata and last-updated time without SQL bodies.
 - `db_get_report`: reads one report's full configuration and read-only SQL by id, so existing reports can be reused or edited.
@@ -144,7 +146,7 @@ The default data directory is `$DSH_HOME/dsh-database-studio`, with the database
 ## Security notes
 
 - Credentials live only in the DSH credential store; the plugin's SQLite state database and browser responses keep only `hasSecret` / `hasApiKey` flags — never passwords, tokens or OpenAPI keys.
-- Read-only SQL pre-checks use lexical analysis to confirm a single read-only statement and block `SELECT INTO` and write statements inside `WITH`; TDengine queries must reference the connection's configured super table.
+- Read-only SQL pre-checks use lexical analysis to confirm a single read-only statement and block `SELECT INTO` and write statements inside `WITH`; TDengine connections are database-level and can query any super or child table in the database, with what can be read ultimately bounded by the database account's privileges.
 - Queries time out after 20 seconds and connection tests after 10 seconds, and returned rows are capped; page previews, dashboard widgets and AI tools share the query coordinator (identical requests coalesce, at most 4 run concurrently, and cancellation works).
 - These are application-layer defenses, not a database permission boundary; grant the plugin's database account least-privilege read-only access. The RPC channel relies on DSH credentials and authentication and implements no independent auth layer.
 
