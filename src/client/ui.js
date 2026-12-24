@@ -40,6 +40,8 @@ export const ICON_PATHS = {
   eyeOff: ['M2 2l12 12', 'M5.2 4.8C3.2 6 1.8 8 1.8 8s2.3 4 6.2 4c1.1 0 2.1-.3 3-.7', 'M9 3.8c1.8.3 3.3 1.4 4.2 2.5.7.8 1 1.7 1 1.7s-2.3 4-6.2 4'],
   arrowRight: ['M3 8h10', 'M9 4l4 4-4 4'],
   resize: ['M3 13L13 3', 'M8 13h5V8'],
+  download: ['M8 2.5v8', 'M5 7.5l3 3 3-3', 'M3 13.5h10'],
+  upload: ['M8 13.5v-8', 'M5 8.5l3-3 3 3', 'M3 2.5h10'],
 }
 
 export function Icon({ name, size = 16, className }) {

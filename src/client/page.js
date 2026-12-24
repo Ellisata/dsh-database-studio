@@ -3,6 +3,13 @@ import { en } from './locales.js'
 import { T, cx, errorMessage } from './utils.js'
 import { fetchState } from './api.js'
 import { focusElement, requestFrame } from './host-adapter.js'
+import {
+  DASHBOARD_SUGGESTIONS_FOCUS,
+  REPORT_SUGGESTIONS_FOCUS,
+  consumeStudioIntent,
+  subscribeStudioIntents,
+  takePendingStudioIntent,
+} from './studio-navigation.js'
 import { Icon, StudioGlyph, Spinner, Banner } from './ui.js'
 import { ConnectionsView } from './connections.js'
 import { ThingModelsView } from './thing-models.js'
@@ -25,18 +32,29 @@ export function StudioPage(props) {
   const [loadError, setLoadError] = useState('')
   const [initialized, setInitialized] = useState(false)
   const [pageCockpit, setPageCockpit] = useState(false)
+  const [focusSuggestionsTick, setFocusSuggestionsTick] = useState(0)
+  const [focusDashboardSuggestionsTick, setFocusDashboardSuggestionsTick] = useState(0)
   const leaveGuardRef = useRef(null)
   const pageRef = useRef(null)
+  const pendingIntentRef = useRef(null)
+  const intentSeqRef = useRef(0)
+  const aliveRef = useRef(true)
   const setLeaveGuard = useCallback((guard) => { leaveGuardRef.current = guard }, [])
 
   const loadInitial = useCallback(async () => {
+    if (pendingIntentRef.current === null) pendingIntentRef.current = takePendingStudioIntent()
     setLoading(true)
     setLoadError('')
     try {
       const snapshot = await fetchState()
       setData(snapshot)
       if (!initialized) {
-        setActiveTab(chooseInitialTab(snapshot))
+        const latest = takePendingStudioIntent()
+        const intent = latest || pendingIntentRef.current
+        pendingIntentRef.current = null
+        setActiveTab(intent && typeof intent.tab === 'string' && intent.tab ? intent.tab : chooseInitialTab(snapshot))
+        if (intent && intent.focus === REPORT_SUGGESTIONS_FOCUS) setFocusSuggestionsTick((tick) => tick + 1)
+        if (intent && intent.focus === DASHBOARD_SUGGESTIONS_FOCUS) setFocusDashboardSuggestionsTick((tick) => tick + 1)
         setInitialized(true)
       }
     } catch (err) {
@@ -47,6 +65,7 @@ export function StudioPage(props) {
   }, [initialized])
 
   useEffect(() => { loadInitial() }, [])
+  useEffect(() => () => { aliveRef.current = false }, [])
 
   const refresh = useCallback(async () => {
     const snapshot = await fetchState()
@@ -85,6 +104,44 @@ export function StudioPage(props) {
     })
     return true
   }, [activeTab])
+
+  // AI suggestions submitted from a conversation ask the page to show the
+  // matching tab and focus its suggestions section. The pending intent covers
+  // this page mounting after `selectPanel`; this subscription covers a page
+  // that is already mounted.
+  useEffect(() => {
+    const unsubscribe = subscribeStudioIntents((intent) => {
+      consumeStudioIntent(intent)
+      if (!intent) return
+      if (!initialized) {
+        pendingIntentRef.current = intent
+        return
+      }
+      const seq = ++intentSeqRef.current
+      const targetTab = typeof intent.tab === 'string' && intent.tab ? intent.tab : 'reports'
+      const focus = intent.focus
+      refresh()
+        .catch(() => {})
+        .then(() => {
+          if (!aliveRef.current || seq !== intentSeqRef.current) return
+          if (!switchTab(targetTab)) return
+          if (focus === REPORT_SUGGESTIONS_FOCUS) setFocusSuggestionsTick((tick) => tick + 1)
+          else if (focus === DASHBOARD_SUGGESTIONS_FOCUS) setFocusDashboardSuggestionsTick((tick) => tick + 1)
+        })
+    })
+    return unsubscribe
+  }, [initialized, refresh, switchTab])
+
+  // A focus request applies once; drop it shortly after so a later manual
+  // remount of a view does not pull focus again.
+  useEffect(() => {
+    if (!focusSuggestionsTick && !focusDashboardSuggestionsTick) return undefined
+    const timer = setTimeout(() => {
+      setFocusSuggestionsTick(0)
+      setFocusDashboardSuggestionsTick(0)
+    }, 4000)
+    return () => clearTimeout(timer)
+  }, [focusSuggestionsTick, focusDashboardSuggestionsTick])
 
   const tabs = data
     ? [
@@ -150,6 +207,8 @@ export function StudioPage(props) {
       setLeaveGuard,
       setActiveTab: switchTab,
       setPageCockpit,
+      focusSuggestionsTick,
+      focusDashboardSuggestionsTick,
     }
     content = h('div', {
       className: 'tsTabPanel',

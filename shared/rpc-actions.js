@@ -27,6 +27,8 @@ export const RPC_ACTIONS = Object.freeze({
   SUGGESTIONS_CLEAR: 'suggestions.clear',
   DASHBOARDS_SAVE: 'dashboards.save',
   DASHBOARDS_DELETE: 'dashboards.delete',
+  DASHBOARDS_EXPORT: 'dashboards.export',
+  DASHBOARDS_IMPORT: 'dashboards.import',
   DASHBOARD_SUGGESTIONS_ACCEPT: 'dashboardSuggestions.accept',
   DASHBOARD_SUGGESTIONS_DISMISS: 'dashboardSuggestions.dismiss',
   DASHBOARD_SUGGESTIONS_CLEAR: 'dashboardSuggestions.clear',

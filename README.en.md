@@ -44,12 +44,13 @@ In DSH open **Database Studio → Connections → Add connection**, paste the pr
 - **Dashboard advisor skill**: ships a `db-dashboard-advisor` skill (invoke explicitly with `/db-dashboard-advisor`) that only composes saved reports, proposes dashboard plans under the 12-column grid, chart-size, theme and refresh-interval rules, and submits them to the Dashboards page's "AI dashboard suggestions (pending)" area where real previews are rendered; dashboards are saved only after the user confirms. The Dashboards page also has an **AI dashboard suggestions** button that lets the user scope up to 12 saved reports plus extra instructions and sends the `/db-dashboard-advisor` prompt in a new AI conversation.
 - **Reports and charts**: write read-only SQL, run a live query preview and save reports; the reports page and dashboard report drawer support keyword search over name/description/SQL plus connection and chart-type filters, sorted by last update or name; 19 chart types, all rendered with hand-written SVG and no charting library dependency.
 - **Drag-and-drop dashboards**: 12-column grid for dragging, moving, swapping and resizing widgets; classic light, four light presets, five cockpit aurora styles and advanced custom colors; optional per-dashboard auto-refresh interval.
+- **Dashboard template export / import (static read-only sharing)**: export the current dashboard as a sanitized `.dashboard-template.json` containing only connection placeholders, read-only SQL, widget layout and theme — no password, token, connection address, username or local id — ready to share or commit as a delivery template (for example an electric-power cockpit or a temperature/humidity monitor). Import pastes JSON or picks a file, shows a read-only preview of report SQL and placeholders, then binds each placeholder to an existing same-kind local connection; importing creates independent reports and a dashboard only and never creates or modifies connections or writes credentials.
 - **Thing models and code dictionaries**: configure thing-model OpenAPI sources, transform responses with field mapping or JSONata into a fixed shape, and sync them into a per-connection code dictionary; models and properties can also be added or edited manually (manual entries win on the same key and survive sync); `thing_model_code` and `property_code` result columns display Chinese names by default, and each connection can customize which column names to translate.
-- **Security and storage**: credentials live only in the DSH credential store; state lives in `$DSH_HOME/dsh-database-studio/store.sqlite` (Node's built-in `node:sqlite`).
+- **Security and storage**: credentials live only in the DSH credential store; state lives in `$DSH_HOME/dsh-database-studio/store.sqlite` (Node's built-in `node:sqlite`). Exported dashboard templates likewise carry only connection placeholders (name, kind, database, default super table), read-only SQL, layout and theme; import ignores any extra fields, re-validates SQL as read-only against the bound connection, and never creates or modifies connections or writes credentials.
 
 ## Install
 
-Requires DSH `^0.3.0-rc.4` and Node.js `>=22.13` (see `engines` in `package.json`).
+Requires DSH `0.3.x` (`engines.dsh` is `^0.3.0-rc.4`, see `package.json`) and Node.js `>=22.13`.
 
 **Option 1: Install online from the GitHub address (recommended)**
 
@@ -78,11 +79,11 @@ The plugin declares its supported DSH version range via `engines.dsh` in `packag
 
 | Plugin version | Required DSH version | Node.js | Notes |
 |---|---|---|---|
-| `0.1.2` | `^0.3.0-rc.4` | `>=22.13` | Adds the demo environment, custom dictionary columns and manual entries, and database-level TDengine connections |
-| `0.1.1` | `^0.3.0-rc.4` | `>=22.13` | Adds the AI report / dashboard advisor skills and tools |
-| `0.1.0` | `^0.3.0-rc.4` | `>=22.13` | First public release |
+| `0.1.2` | `0.3.x` | `>=22.13` | Adds the demo environment, custom dictionary columns and manual entries, and database-level TDengine connections |
+| `0.1.1` | `0.3.x` | `>=22.13` | Adds the AI report / dashboard advisor skills and tools |
+| `0.1.0` | `0.3.x` | `>=22.13` | First public release |
 
-`^0.3.0-rc.4` means DSH `0.3.0-rc.4` or newer and below `0.4.0` (including `0.3.x`).
+`0.3.x` in the table comes from `engines.dsh` `^0.3.0-rc.4`, which means `>=0.3.0-rc.4 <0.4.0`: it supports the DSH `0.3.x` line (`0.3.0` stable and later `0.3.x` releases) and the currently published `0.3.0-rc.x` prereleases, and excludes `0.4.x`.
 
 ## Workflow
 
@@ -95,6 +96,7 @@ After installing and enabling the plugin, click **Database Studio** in the left 
 5. Talk to the AI agent directly, for example: "Use Database Studio to look at the configured meter data, compute yesterday's hourly average voltage and show me the trend". The AI calls `db_list_connections` → `db_describe` → `db_query`; it can call `db_save_report` when you want a draggable chart saved.
 6. Ask the AI for report suggestions: on the **Reports** tab click **AI report suggestions**, pick the target connection (both TDengine and InfluxDB 3 connections list tables from the database that you can multi-select up to 8 to scope the request; leave empty and the AI chooses; a TDengine default super table starts selected) — optionally add extra instructions — and click **Send to AI conversation**; the plugin starts a new AI conversation with the `/db-report-advisor` prompt, where the AI inspects the table structure and data distribution and proposes chart types, SQL and a "why it fits" reason, submitting candidates to the Reports page's "AI suggestions (pending)" area — there you see a real chart preview for each suggestion and click **Save as report** to turn it into a saved report. You can also type `/db-report-advisor` directly in the conversation.
 7. Ask the AI for dashboard suggestions: on the **Dashboards** tab click **AI dashboard suggestions**, optionally pick up to 12 saved reports (leave empty and the AI chooses) and add extra instructions, then click **Send to AI conversation**; the plugin starts a new AI conversation with the `/db-dashboard-advisor` prompt, where the AI proposes a dashboard name, theme, refresh interval, widget list and layout reasons, submitting candidates to the Dashboards page's "AI dashboard suggestions (pending)" area — there you see a live preview of every widget and click **Save as dashboard** to turn the plan into a saved dashboard. You can also type `/db-dashboard-advisor` directly in the conversation.
+8. Export / import dashboard templates (static read-only sharing): click **Export template** at the top of the **Dashboards** tab to download the current dashboard as a sanitized `.dashboard-template.json` (connection placeholders, read-only SQL, layout and theme only — no credentials or addresses); click **Import template** to paste JSON or choose a file, review it read-only, bind every connection placeholder to an existing same-kind local connection, then click **Import as dashboard**. Importing creates independent reports and a dashboard and never creates or modifies connections, which makes reusable delivery templates such as an electric-power cockpit or a temperature/humidity monitor practical.
 
 See [docs/guide.en.md](docs/guide.en.md) for per-chart options, thing-model pagination details and examples, and dashboard layout/colors/auto-refresh rules.
 

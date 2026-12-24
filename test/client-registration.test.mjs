@@ -11,8 +11,8 @@ const clientModules = [
   'runtime', 'constants', 'locales', 'utils', 'host-adapter', 'api', 'chart-model', 'ui', 'charts',
   'use-leave-guard', 'connection-logic', 'connections',
   'thing-model-logic', 'thing-models',
-  'report-logic', 'report-glyph', 'reports', 'report-suggestions',
-  'dashboard-logic', 'dashboard-widget', 'dashboard', 'dashboard-suggestions', 'style', 'page', 'app', 'index',
+  'report-logic', 'report-glyph', 'reports', 'report-suggestions', 'studio-navigation', 'proposal-turn', 'report-turn', 'dashboard-turn',
+  'dashboard-logic', 'dashboard-template-logic', 'dashboard-widget', 'dashboard', 'dashboard-suggestions', 'style', 'page', 'app', 'index',
 ]
 // Static checks read the authored modules; runtime registration still exercises
 // the generated artifact that DSH actually loads.
@@ -123,6 +123,30 @@ test('client module loads and registers its main panel and sidebar entry', () =>
   assert.match(source, /callApi\(RPC_ACTIONS\.DASHBOARD_SUGGESTIONS_ACCEPT, \{ id: suggestion\.id \}\)/)
   assert.match(source, /callApi\(RPC_ACTIONS\.DASHBOARD_SUGGESTIONS_DISMISS, \{ id: suggestion\.id \}\)/)
   assert.match(source, /callApi\(RPC_ACTIONS\.DASHBOARD_SUGGESTIONS_CLEAR, \{\}\)/)
+})
+
+test('dashboard export/import exposes sanitized template sharing controls', () => {
+  for (const pattern of [
+    /callApi\(RPC_ACTIONS\.DASHBOARDS_EXPORT, \{ id: current\.id \}\)/,
+    /callApi\(RPC_ACTIONS\.DASHBOARDS_IMPORT, \{/,
+    /readDashboardTemplate\(templateText\)/,
+    /suggestConnectionMapping\(result\.template\.connections, connections\)/,
+    /downloadTextFile\(filename, JSON\.stringify\(template, null, 2\)\)/,
+    /className: 'tsTemplateBar'/,
+    /id: 'ts-template-json'/,
+    /id: 'ts-template-file'/,
+  ]) assert.match(source, pattern)
+  for (const key of [
+    'dash.template.export', 'dash.template.import', 'dash.template.importTitle',
+    'dash.template.previewTitle', 'dash.template.importAction', 'dash.template.importDone',
+    'dash.template.errors.templateJson', 'dash.template.errors.templateShape',
+    'dash.template.errors.templateFormat', 'dash.template.errors.templateVersion',
+    'dash.template.errors.templateTooLarge', 'dash.template.errors.templateConnectionMissing',
+    'dash.template.errors.templateReportMissing',
+  ]) {
+    assert.ok(key in registeredLocale.zh, `zh missing ${key}`)
+    assert.ok(key in registeredLocale.en, `en missing ${key}`)
+  }
 })
 
 test('custom dashboard theme controls expose accent, contrast feedback, palette preview and dashboard scope', () => {

@@ -6,6 +6,16 @@ All notable changes to dsh-database-studio are documented here, following
 [Semantic Versioning](https://semver.org/). Chinese entries come first under
 each release, followed by English entries.
 
+## [Unreleased]
+
+### 新增
+
+- **看板模板导出 / 导入（静态只读分享）**：看板页顶部新增「导出模板」与「导入模板」。导出生成脱敏的 `*.dashboard-template.json`（格式 `dsh-database-studio.dashboard-template`，版本 1），只包含连接占位符（名称、类型、数据库、默认超级表）、被引用报表的只读 SQL 与图表配置、12 列网格布局和主题，不含密码、Token、连接地址、用户名或本地实体 id。导入支持粘贴 JSON 或选择文件，先只读预览报表 SQL 与连接占位符，再把每个占位符绑定到本机同类已有连接；导入在单个事务中重新校验只读 SQL 与图表/布局并新建独立报表和看板，忽略模板中的凭据类额外字段，绝不创建或修改连接与凭据。新增 `dashboards.export` / `dashboards.import` RPC；共享规则位于 `shared/dashboard-template.js`，宿主逻辑位于 `lib/dashboard-template.js`，连接匹配建议在导入预览中自动预选。
+
+### Added
+
+- **Dashboard template export / import (static read-only sharing)**: the Dashboards tab adds **Export template** and **Import template**. Export writes a sanitized `*.dashboard-template.json` (format `dsh-database-studio.dashboard-template`, version 1) holding only connection placeholders (name, kind, database, default super table), referenced reports' read-only SQL and chart configuration, 12-column grid layout and theme — no password, token, connection address, username or local entity id. Import accepts pasted JSON or a file, previews report SQL and connection placeholders read-only, then binds each placeholder to an existing same-kind local connection; import re-validates read-only SQL, chart config and layout in one transaction, creates independent reports and a dashboard, ignores credential-like extra fields, and never creates or modifies connections or credentials. Adds `dashboards.export` / `dashboards.import` RPC actions; shared format rules live in `shared/dashboard-template.js`, host logic in `lib/dashboard-template.js`, and the import preview suggests local connection bindings automatically.
+
 ## [0.1.2] - 2026-12-24
 
 ### 新增
@@ -67,7 +77,7 @@ each release, followed by English entries.
 
 ### 兼容性
 
-- **依赖 DSH `^0.3.0-rc.4` 与 Node.js `>=22.13`**；首个公开发布版本，不涉及迁移。
+- **依赖 DSH `0.3.x`（`^0.3.0-rc.4`）与 Node.js `>=22.13`**；首个公开发布版本，不涉及迁移。
 
 ### Added
 
@@ -84,6 +94,6 @@ each release, followed by English entries.
 
 ### Compatibility
 
-- **Requires DSH `^0.3.0-rc.4` and Node.js `>=22.13`**; this is the first public release, with no migration involved.
+- **Requires DSH `0.3.x` (`^0.3.0-rc.4`) and Node.js `>=22.13`**; this is the first public release, with no migration involved.
 
 [0.1.0]: https://github.com/Ellisata/dsh-database-studio/releases/tag/v0.1.0

@@ -502,6 +502,24 @@ export async function sendPromptToCurrentSession(text, ctx = conversationCtx) {
   return { ok: false, reason, detail: trace.join(', ') }
 }
 
+/**
+ * Select one registered global main panel (`ctx.layout.selectPanel`) without
+ * changing the current Session. Resolves the optional `layout` service lazily
+ * from the bound plugin context and returns false when the host cannot select
+ * the panel; never throws.
+ */
+export function selectMainPanel(panelId) {
+  if (!nonEmptyString(panelId)) return false
+  const layout = readClientService(conversationCtx, 'layout')
+  if (layout === undefined || layout === null || typeof layout.selectPanel !== 'function') return false
+  try {
+    layout.selectPanel(panelId)
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Confirm a destructive or unsaved action; defaults to confirming without a DOM. */
 export function confirmDialog(message) {
   if (typeof window === 'undefined' || typeof window.confirm !== 'function') return true
@@ -542,6 +560,36 @@ export function onBeforeUnload(listener) {
   return () => {
     if (typeof window.removeEventListener === 'function') {
       window.removeEventListener('beforeunload', handler)
+    }
+  }
+}
+
+/**
+ * Trigger a browser download for static text (used to share a dashboard
+ * template JSON). Returns false without a DOM or download support.
+ */
+export function downloadTextFile(filename, text, mime = 'application/json;charset=utf-8') {
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return false
+  const BlobCtor = globalThis.Blob
+  const UrlCtor = globalThis.URL
+  if (!BlobCtor || !UrlCtor || typeof UrlCtor.createObjectURL !== 'function') return false
+  let url
+  try {
+    url = UrlCtor.createObjectURL(new BlobCtor([text], { type: mime }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.style.display = 'none'
+    const parent = document.body || document.documentElement
+    if (parent && typeof parent.appendChild === 'function') parent.appendChild(link)
+    if (typeof link.click === 'function') link.click()
+    if (parent && typeof parent.removeChild === 'function') parent.removeChild(link)
+    return true
+  } catch {
+    return false
+  } finally {
+    if (url && typeof UrlCtor.revokeObjectURL === 'function') {
+      setTimeout(() => UrlCtor.revokeObjectURL(url), 0)
     }
   }
 }

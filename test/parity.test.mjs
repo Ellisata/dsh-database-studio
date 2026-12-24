@@ -123,11 +123,12 @@ test('the agent report tool enum comes from the shared chart definitions', () =>
 test('host and client modules import the root shared/ rules without stale paths', async () => {
   const hostModules = [
     'lib/adapters.js', 'lib/dashboard-layout.js', 'lib/dashboard-model.js',
-    'lib/report-model.js', 'lib/studio.js',
+    'lib/dashboard-template.js', 'lib/report-model.js', 'lib/studio.js',
   ]
   const clientModules = [
     'src/client/constants.js', 'src/client/dashboard.js', 'src/client/dashboard-widget.js',
-    'src/client/dashboard-logic.js', 'src/client/reports.js', 'src/client/thing-models.js',
+    'src/client/dashboard-logic.js', 'src/client/dashboard-template-logic.js',
+    'src/client/reports.js', 'src/client/thing-models.js',
     'src/client/connections.js', 'src/client/api.js', 'src/client/host-adapter.js',
   ]
   for (const file of [...hostModules, ...clientModules]) {

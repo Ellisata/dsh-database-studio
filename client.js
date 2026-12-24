@@ -96,6 +96,8 @@
     SUGGESTIONS_CLEAR: "suggestions.clear",
     DASHBOARDS_SAVE: "dashboards.save",
     DASHBOARDS_DELETE: "dashboards.delete",
+    DASHBOARDS_EXPORT: "dashboards.export",
+    DASHBOARDS_IMPORT: "dashboards.import",
     DASHBOARD_SUGGESTIONS_ACCEPT: "dashboardSuggestions.accept",
     DASHBOARD_SUGGESTIONS_DISMISS: "dashboardSuggestions.dismiss",
     DASHBOARD_SUGGESTIONS_CLEAR: "dashboardSuggestions.clear"
@@ -510,6 +512,17 @@
     const reason = !hasUsing && viaConversation.reason === "unavailable" ? "unavailable" : "no-session";
     return { ok: false, reason, detail: trace.join(", ") };
   }
+  function selectMainPanel(panelId) {
+    if (!nonEmptyString(panelId)) return false;
+    const layout = readClientService(conversationCtx, "layout");
+    if (layout === void 0 || layout === null || typeof layout.selectPanel !== "function") return false;
+    try {
+      layout.selectPanel(panelId);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   function confirmDialog(message) {
     if (typeof window === "undefined" || typeof window.confirm !== "function") return true;
     return window.confirm(message);
@@ -540,6 +553,31 @@
         window.removeEventListener("beforeunload", handler);
       }
     };
+  }
+  function downloadTextFile(filename, text, mime = "application/json;charset=utf-8") {
+    if (typeof document === "undefined" || typeof document.createElement !== "function") return false;
+    const BlobCtor = globalThis.Blob;
+    const UrlCtor = globalThis.URL;
+    if (!BlobCtor || !UrlCtor || typeof UrlCtor.createObjectURL !== "function") return false;
+    let url;
+    try {
+      url = UrlCtor.createObjectURL(new BlobCtor([text], { type: mime }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.style.display = "none";
+      const parent = document.body || document.documentElement;
+      if (parent && typeof parent.appendChild === "function") parent.appendChild(link);
+      if (typeof link.click === "function") link.click();
+      if (parent && typeof parent.removeChild === "function") parent.removeChild(link);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      if (url && typeof UrlCtor.revokeObjectURL === "function") {
+        setTimeout(() => UrlCtor.revokeObjectURL(url), 0);
+      }
+    }
   }
 
   // src/client/runtime.js
@@ -971,6 +1009,9 @@
     "reports.suggestions.accepted": "\u5DF2\u5C06\u300C{name}\u300D\u4FDD\u5B58\u4E3A\u62A5\u8868\u3002",
     "reports.suggestions.dismissed": "\u5DF2\u5FFD\u7565\u8BE5\u63A8\u8350\u3002",
     "reports.suggestions.cleared": "\u5DF2\u5FFD\u7565 {count} \u6761 AI \u63A8\u8350\u3002",
+    "reports.turnTail.title": "AI \u5DF2\u751F\u6210 {count} \u6761\u62A5\u8868\u63A8\u8350",
+    "reports.turnTail.hint": "\u5728\u300C\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0 \u2192 \u62A5\u8868\u300D\u7684\u300CAI \u63A8\u8350\uFF08\u5F85\u786E\u8BA4\uFF09\u300D\u4E2D\u67E5\u770B\u56FE\u8868\u5E76\u786E\u8BA4\u4FDD\u5B58\u3002",
+    "reports.turnTail.action": "\u67E5\u770B AI \u63A8\u8350",
     "reports.save": "\u4FDD\u5B58\u62A5\u8868",
     "reports.savedMessage": "\u62A5\u8868\u300C{name}\u300D\u5DF2\u4FDD\u5B58\u3002",
     "reports.deletedMessage": "\u62A5\u8868\u5DF2\u5220\u9664\u3002",
@@ -1097,6 +1138,9 @@
     "dash.suggestions.accepted": "\u5DF2\u5C06\u300C{name}\u300D\u4FDD\u5B58\u4E3A\u770B\u677F\u3002",
     "dash.suggestions.dismissed": "\u5DF2\u5FFD\u7565\u8BE5\u770B\u677F\u63A8\u8350\u3002",
     "dash.suggestions.cleared": "\u5DF2\u5FFD\u7565 {count} \u6761 AI \u770B\u677F\u63A8\u8350\u3002",
+    "dash.turnTail.title": "AI \u5DF2\u751F\u6210 {count} \u6761\u770B\u677F\u63A8\u8350",
+    "dash.turnTail.hint": "\u5728\u300C\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0 \u2192 \u770B\u677F\u300D\u7684\u300CAI \u63A8\u8350\u770B\u677F\uFF08\u5F85\u786E\u8BA4\uFF09\u300D\u4E2D\u67E5\u770B\u9884\u89C8\u5E76\u786E\u8BA4\u4FDD\u5B58\u3002",
+    "dash.turnTail.action": "\u67E5\u770B AI \u770B\u677F\u63A8\u8350",
     "dash.createdMessage": "\u5DF2\u65B0\u5EFA\u770B\u677F\u300C{name}\u300D\uFF0C\u53EF\u4EE5\u5F00\u59CB\u7F16\u8F91\u4E86\u3002",
     "dash.validation.name": "\u8BF7\u586B\u5199\u770B\u677F\u540D\u79F0\u3002",
     "dash.unsavedConfirm": "\u5F53\u524D\u770B\u677F\u6709\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\uFF0C\u786E\u5B9A\u653E\u5F03\u5417\uFF1F",
@@ -1111,6 +1155,43 @@
     "dash.refreshHint": "\u4FDD\u5B58\u540E\u6309\u6240\u9009\u95F4\u9694\u81EA\u52A8\u91CD\u65B0\u8FD0\u884C\u770B\u677F\u4E2D\u7684\u62A5\u8868\u5E76\u8BFB\u53D6\u6700\u65B0\u6570\u636E\u3002\u7F16\u8F91\u770B\u677F\u65F6\u6682\u505C\uFF0C\u79BB\u5F00\u770B\u677F\u6216\u9009\u62E9\u300C\u4E0D\u8F6E\u8BE2\u300D\u540E\u505C\u6B62\u3002",
     "dash.refreshActive": "\u81EA\u52A8\u5237\u65B0\uFF1A{interval}",
     "dash.loading": "\u6B63\u5728\u52A0\u8F7D\u6570\u636E\u2026",
+    "dash.template.export": "\u5BFC\u51FA\u6A21\u677F",
+    "dash.template.exporting": "\u6B63\u5728\u5BFC\u51FA\u2026",
+    "dash.template.exportHint": "\u5BFC\u51FA\u5F53\u524D\u770B\u677F\u4E3A\u8131\u654F JSON \u6A21\u677F\uFF1A\u53EA\u542B\u8FDE\u63A5\u5360\u4F4D\u7B26\u3001\u53EA\u8BFB SQL\u3001\u5E03\u5C40\u548C\u4E3B\u9898\uFF0C\u4E0D\u542B\u5BC6\u7801 / Token / \u5730\u5740 / \u7528\u6237\u540D\uFF0C\u53EF\u76F4\u63A5\u5206\u4EAB\u6216\u63D0\u4EA4\u7248\u672C\u5E93\u3002",
+    "dash.template.exportUnavailable": "\u5F53\u524D\u73AF\u5883\u4E0D\u652F\u6301\u4E0B\u8F7D\u6587\u4EF6\uFF0C\u65E0\u6CD5\u5BFC\u51FA\u6A21\u677F\u3002",
+    "dash.template.exported": "\u5DF2\u5BFC\u51FA\u9759\u6001\u53EA\u8BFB\u6A21\u677F\u300C{name}\u300D\uFF08{file}\uFF09\uFF0C\u4E0D\u542B\u51ED\u636E\uFF0C\u53EF\u76F4\u63A5\u5206\u4EAB\u3002",
+    "dash.template.import": "\u5BFC\u5165\u6A21\u677F",
+    "dash.template.importHint": "\u5BFC\u5165\u5206\u4EAB\u6765\u7684\u770B\u677F\u6A21\u677F JSON\uFF1A\u53EA\u8BFB\u9884\u89C8\u5E76\u7ED1\u5B9A\u5230\u672C\u673A\u5DF2\u6709\u8FDE\u63A5\uFF0C\u4E0D\u4F1A\u521B\u5EFA\u6216\u4FEE\u6539\u8FDE\u63A5\u3002",
+    "dash.template.importTitle": "\u5BFC\u5165\u770B\u677F\u6A21\u677F",
+    "dash.template.importDesc": "\u7C98\u8D34\u6216\u9009\u62E9\u5206\u4EAB\u6765\u7684\u6A21\u677F JSON\uFF08\u9759\u6001\u53EA\u8BFB\uFF0C\u4E0D\u542B\u51ED\u636E\uFF09\u3002\u5BFC\u5165\u53EA\u4F1A\u628A\u8FDE\u63A5\u5360\u4F4D\u7B26\u7ED1\u5B9A\u5230\u672C\u673A\u5DF2\u6709\u8FDE\u63A5\uFF0C\u5E76\u65B0\u5EFA\u5BF9\u5E94\u7684\u62A5\u8868\u548C\u770B\u677F\uFF1B\u4E0D\u4F1A\u521B\u5EFA\u6216\u4FEE\u6539\u8FDE\u63A5\u3002",
+    "dash.template.pasteLabel": "\u6A21\u677F JSON",
+    "dash.template.pastePlaceholder": "\u5728\u6B64\u7C98\u8D34 .dashboard-template.json \u7684\u5185\u5BB9\u2026",
+    "dash.template.chooseFile": "\u9009\u62E9 JSON \u6587\u4EF6",
+    "dash.template.preview": "\u89E3\u6790\u5E76\u53EA\u8BFB\u9884\u89C8",
+    "dash.template.previewTitle": "\u6A21\u677F\u9884\u89C8\uFF08\u53EA\u8BFB\uFF09",
+    "dash.template.summary": "{reports} \u5F20\u62A5\u8868 \xB7 {widgets} \u4E2A\u7EC4\u4EF6 \xB7 \u4E3B\u9898 {theme}",
+    "dash.template.dashboardName": "\u5BFC\u5165\u540E\u7684\u770B\u677F\u540D\u79F0",
+    "dash.template.connectionsTitle": "\u8FDE\u63A5\u5360\u4F4D\u7B26",
+    "dash.template.connectionsHelp": "\u4E3A\u6BCF\u4E2A\u5360\u4F4D\u7B26\u9009\u62E9\u672C\u673A\u5DF2\u6709\u7684\u540C\u7C7B\u578B\u6570\u636E\u8FDE\u63A5\uFF1B\u5BFC\u5165\u540E\u62A5\u8868\u4F1A\u7ED1\u5B9A\u5230\u6240\u9009\u8FDE\u63A5\u3002",
+    "dash.template.noConnections": "\u8BE5\u6A21\u677F\u4E0D\u9700\u8981\u6570\u636E\u8FDE\u63A5\uFF08\u7A7A\u770B\u677F\uFF09\u3002",
+    "dash.template.selectConnection": "\u8BF7\u9009\u62E9\u672C\u673A\u8FDE\u63A5\u2026",
+    "dash.template.selectConnectionAria": "\u4E3A\u8FDE\u63A5\u5360\u4F4D\u7B26\u300C{name}\u300D\u9009\u62E9\u672C\u673A\u8FDE\u63A5",
+    "dash.template.noConnectionKind": "\u672C\u673A\u8FD8\u6CA1\u6709 {kind} \u8FDE\u63A5\uFF0C\u8BF7\u5148\u5230\u300C\u8FDE\u63A5\u300D\u9875\u6DFB\u52A0\u3002",
+    "dash.template.reportsTitle": "\u5305\u542B\u7684\u62A5\u8868\uFF08\u53EA\u8BFB\uFF09",
+    "dash.template.noReports": "\u8BE5\u6A21\u677F\u4E0D\u5305\u542B\u62A5\u8868\u3002",
+    "dash.template.untitledReport": "\u672A\u547D\u540D\u62A5\u8868",
+    "dash.template.readOnlyNote": "\u6A21\u677F\u53EA\u8BFB\uFF1A\u53EA\u5305\u542B\u8FDE\u63A5\u5360\u4F4D\u7B26\u3001\u53EA\u8BFB SQL\u3001\u5E03\u5C40\u548C\u4E3B\u9898\uFF0C\u4E0D\u5305\u542B\u51ED\u636E\u6216\u8FDE\u63A5\u5730\u5740\u3002\u5BFC\u5165\u540E\u4F1A\u65B0\u5EFA\u72EC\u7ACB\u526F\u672C\uFF0C\u53EF\u7EE7\u7EED\u7F16\u8F91\u3002",
+    "dash.template.unmapped": "\u8BF7\u5148\u4E3A\u6240\u6709\u8FDE\u63A5\u5360\u4F4D\u7B26\u9009\u62E9\u672C\u673A\u8FDE\u63A5\u3002",
+    "dash.template.importAction": "\u5BFC\u5165\u4E3A\u770B\u677F",
+    "dash.template.importing": "\u5BFC\u5165\u4E2D\u2026",
+    "dash.template.importDone": "\u5DF2\u5BFC\u5165\u770B\u677F\u300C{name}\u300D\u548C {reports} \u5F20\u62A5\u8868\u3002",
+    "dash.template.errors.templateJson": "\u6A21\u677F\u4E0D\u662F\u6709\u6548\u7684 JSON\u3002",
+    "dash.template.errors.templateShape": "\u770B\u677F\u6A21\u677F\u7ED3\u6784\u65E0\u6548\u3002",
+    "dash.template.errors.templateFormat": "\u8FD9\u4E0D\u662F\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0\u5BFC\u51FA\u7684\u770B\u677F\u6A21\u677F\uFF08format \u6807\u8BC6\u4E0D\u5339\u914D\uFF09\u3002",
+    "dash.template.errors.templateVersion": "\u770B\u677F\u6A21\u677F\u7248\u672C\u4E0D\u53D7\u652F\u6301\uFF0C\u8BF7\u4F7F\u7528\u5F53\u524D\u7248\u672C\u7684\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0\u5BFC\u51FA\u7684\u6A21\u677F\u3002",
+    "dash.template.errors.templateTooLarge": "\u770B\u677F\u6A21\u677F\u5185\u5BB9\u8D85\u8FC7\u5141\u8BB8\u7684\u5927\u5C0F\u6216\u6570\u91CF\u4E0A\u9650\u3002",
+    "dash.template.errors.templateConnectionMissing": "\u6A21\u677F\u4E2D\u7684\u62A5\u8868\u5F15\u7528\u4E86\u4E0D\u5B58\u5728\u7684\u8FDE\u63A5\u5360\u4F4D\u7B26\u3002",
+    "dash.template.errors.templateReportMissing": "\u6A21\u677F\u4E2D\u7684\u770B\u677F\u7EC4\u4EF6\u5F15\u7528\u4E86\u4E0D\u5B58\u5728\u7684\u62A5\u8868\u3002",
     "chart.line": "\u6298\u7EBF\u56FE",
     "chart.area": "\u9762\u79EF\u56FE",
     "chart.bar": "\u67F1\u72B6\u56FE",
@@ -1595,6 +1676,9 @@
     "reports.suggestions.accepted": 'Saved "{name}" as a report.',
     "reports.suggestions.dismissed": "Suggestion dismissed.",
     "reports.suggestions.cleared": "Dismissed {count} AI suggestions.",
+    "reports.turnTail.title": "AI generated {count} report suggestions",
+    "reports.turnTail.hint": "Review the charts and confirm them in Database Studio \u2192 Reports \u2192 AI suggestions (pending).",
+    "reports.turnTail.action": "View AI suggestions",
     "reports.save": "Save report",
     "reports.savedMessage": 'Report "{name}" was saved.',
     "reports.deletedMessage": "Report deleted.",
@@ -1721,6 +1805,9 @@
     "dash.suggestions.accepted": 'Saved "{name}" as a dashboard.',
     "dash.suggestions.dismissed": "Dashboard suggestion dismissed.",
     "dash.suggestions.cleared": "Dismissed {count} AI dashboard suggestions.",
+    "dash.turnTail.title": "AI generated {count} dashboard suggestions",
+    "dash.turnTail.hint": "Review the previews and confirm them in Database Studio \u2192 Dashboards \u2192 AI dashboard suggestions (pending).",
+    "dash.turnTail.action": "View AI dashboard suggestions",
     "dash.createdMessage": 'Created dashboard "{name}". You can start editing it now.',
     "dash.validation.name": "Enter a dashboard name.",
     "dash.unsavedConfirm": "Discard the unsaved dashboard changes?",
@@ -1735,6 +1822,43 @@
     "dash.refreshHint": "After saving, rerun dashboard reports and read the latest data at this interval. Paused while editing; stops when leaving the dashboard or choosing No polling.",
     "dash.refreshActive": "Auto refresh: {interval}",
     "dash.loading": "Loading data\u2026",
+    "dash.template.export": "Export template",
+    "dash.template.exporting": "Exporting\u2026",
+    "dash.template.exportHint": "Export the current dashboard as a sanitized JSON template: connection placeholders, read-only SQL, layout and theme only \u2014 no password, token, address or username.",
+    "dash.template.exportUnavailable": "This environment cannot download files, so the template could not be exported.",
+    "dash.template.exported": 'Exported the static read-only template "{name}" ({file}); it has no credentials and can be shared directly.',
+    "dash.template.import": "Import template",
+    "dash.template.importHint": "Import a shared dashboard template JSON: review it read-only and bind placeholders to existing local connections; connections are never created or modified.",
+    "dash.template.importTitle": "Import dashboard template",
+    "dash.template.importDesc": "Paste or choose a shared template JSON (static, read-only, no credentials). Importing only binds connection placeholders to existing local connections and creates the reports and dashboard; connections are never created or modified.",
+    "dash.template.pasteLabel": "Template JSON",
+    "dash.template.pastePlaceholder": "Paste the contents of a .dashboard-template.json file here\u2026",
+    "dash.template.chooseFile": "Choose JSON file",
+    "dash.template.preview": "Parse & preview",
+    "dash.template.previewTitle": "Template preview (read-only)",
+    "dash.template.summary": "{reports} reports \xB7 {widgets} widgets \xB7 theme {theme}",
+    "dash.template.dashboardName": "Dashboard name after import",
+    "dash.template.connectionsTitle": "Connection placeholders",
+    "dash.template.connectionsHelp": "Pick an existing local connection of the same kind for each placeholder; imported reports bind to the selected connection.",
+    "dash.template.noConnections": "This template needs no data connection (empty dashboard).",
+    "dash.template.selectConnection": "Choose a local connection\u2026",
+    "dash.template.selectConnectionAria": 'Choose a local connection for placeholder "{name}"',
+    "dash.template.noConnectionKind": "No {kind} connection exists locally yet; add one on the Connections tab first.",
+    "dash.template.reportsTitle": "Included reports (read-only)",
+    "dash.template.noReports": "This template contains no reports.",
+    "dash.template.untitledReport": "Untitled report",
+    "dash.template.readOnlyNote": "The template is read-only: it carries connection placeholders, read-only SQL, layout and theme only, with no credentials or connection addresses. Importing creates independent editable copies.",
+    "dash.template.unmapped": "Choose a local connection for every connection placeholder first.",
+    "dash.template.importAction": "Import as dashboard",
+    "dash.template.importing": "Importing\u2026",
+    "dash.template.importDone": 'Imported dashboard "{name}" and {reports} reports.',
+    "dash.template.errors.templateJson": "The template is not valid JSON.",
+    "dash.template.errors.templateShape": "The dashboard template structure is invalid.",
+    "dash.template.errors.templateFormat": "This is not a Database Studio dashboard template (format mismatch).",
+    "dash.template.errors.templateVersion": "This dashboard template version is not supported; export it with the current Database Studio version.",
+    "dash.template.errors.templateTooLarge": "The dashboard template exceeds the allowed size or item limits.",
+    "dash.template.errors.templateConnectionMissing": "A template report references a missing connection placeholder.",
+    "dash.template.errors.templateReportMissing": "A template widget references a missing report.",
     "chart.line": "Line",
     "chart.area": "Area",
     "chart.bar": "Bar",
@@ -1876,6 +2000,53 @@
     return callRpc({ action, payload: payload || {} }, options);
   }
 
+  // src/client/studio-navigation.js
+  var STUDIO_INTENT_TTL_MS = 1e4;
+  var STUDIO_INTENT_TAB_REPORTS = "reports";
+  var STUDIO_INTENT_TAB_DASHBOARDS = "dashboards";
+  var REPORT_SUGGESTIONS_FOCUS = "reportSuggestions";
+  var DASHBOARD_SUGGESTIONS_FOCUS = "dashboardSuggestions";
+  var pendingIntent = null;
+  var listeners = /* @__PURE__ */ new Set();
+  function requestStudioView(tab, focus, now) {
+    const intent = Object.freeze({ tab, focus, at: now });
+    pendingIntent = intent;
+    if (!selectMainPanel(PANEL_ID)) {
+      if (pendingIntent === intent) pendingIntent = null;
+      return false;
+    }
+    for (const listener of [...listeners]) {
+      try {
+        listener(intent);
+      } catch {
+      }
+    }
+    return true;
+  }
+  function requestReportSuggestionsView(now = Date.now()) {
+    return requestStudioView(STUDIO_INTENT_TAB_REPORTS, REPORT_SUGGESTIONS_FOCUS, now);
+  }
+  function requestDashboardSuggestionsView(now = Date.now()) {
+    return requestStudioView(STUDIO_INTENT_TAB_DASHBOARDS, DASHBOARD_SUGGESTIONS_FOCUS, now);
+  }
+  function takePendingStudioIntent(now = Date.now()) {
+    const intent = pendingIntent;
+    pendingIntent = null;
+    if (!intent || !Number.isFinite(intent.at) || now - intent.at > STUDIO_INTENT_TTL_MS) return null;
+    return intent;
+  }
+  function consumeStudioIntent(intent) {
+    if (pendingIntent === intent) pendingIntent = null;
+  }
+  function subscribeStudioIntents(listener) {
+    if (typeof listener !== "function") return () => {
+    };
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  }
+
   // src/client/ui.js
   function useElementSize(ref) {
     const [size, setSize] = useState({ width: 0, height: 0 });
@@ -1914,7 +2085,9 @@
     eye: ["M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4S1.8 8 1.8 8Z", "M8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"],
     eyeOff: ["M2 2l12 12", "M5.2 4.8C3.2 6 1.8 8 1.8 8s2.3 4 6.2 4c1.1 0 2.1-.3 3-.7", "M9 3.8c1.8.3 3.3 1.4 4.2 2.5.7.8 1 1.7 1 1.7s-2.3 4-6.2 4"],
     arrowRight: ["M3 8h10", "M9 4l4 4-4 4"],
-    resize: ["M3 13L13 3", "M8 13h5V8"]
+    resize: ["M3 13L13 3", "M8 13h5V8"],
+    download: ["M8 2.5v8", "M5 7.5l3 3 3-3", "M3 13.5h10"],
+    upload: ["M8 13.5v-8", "M5 8.5l3-3 3 3", "M3 2.5h10"]
   };
   function Icon({ name, size = 16, className }) {
     const paths = ICON_PATHS[name] || [];
@@ -7142,7 +7315,10 @@ ${formatValue(value)}`;
               h("h3", { className: "tsCardTitle tsReportTitle", title: suggestion.name }, suggestion.name),
               h("span", { className: "tsBadge tsReportBadge" }, chartTypeLabel(t, chartType))
             ),
-            description ? h("p", { className: "tsReportDesc", title: description }, description) : null
+            h("p", {
+              className: cx("tsReportDesc", !description && "tsReportDescEmpty"),
+              title: description || void 0
+            }, description || T(t, "reports.noDescription"))
           )
         ),
         h(
@@ -7190,11 +7366,81 @@ ${formatValue(value)}`;
       )
     );
   }
-  function ReportSuggestionsSection({ suggestions, connectionById, t, busy, onAccept, onDismiss, onClear }) {
+  function ReportSuggestionsSection({
+    suggestions,
+    connectionById,
+    t,
+    busy,
+    onAccept,
+    onDismiss,
+    onClear,
+    focusTick = 0
+  }) {
     if (!Array.isArray(suggestions) || suggestions.length === 0) return null;
+    return h(ReportSuggestionsContent, {
+      suggestions,
+      connectionById,
+      t,
+      busy,
+      onAccept,
+      onDismiss,
+      onClear,
+      focusTick
+    });
+  }
+  function ReportSuggestionsContent({
+    suggestions,
+    connectionById,
+    t,
+    busy,
+    onAccept,
+    onDismiss,
+    onClear,
+    focusTick
+  }) {
+    const sectionRef = useRef(null);
+    const [highlighted, setHighlighted] = useState(false);
+    useEffect(() => {
+      if (!focusTick) return void 0;
+      let cancelled = false;
+      let highlightTimer;
+      requestFrame(() => {
+        if (cancelled) return;
+        const element = sectionRef.current;
+        if (!element) return;
+        if (typeof element.scrollIntoView === "function") {
+          try {
+            element.scrollIntoView({ block: "start", behavior: "smooth" });
+          } catch {
+            element.scrollIntoView();
+          }
+        }
+        if (typeof element.focus === "function") {
+          try {
+            element.focus({ preventScroll: true });
+          } catch {
+            element.focus();
+          }
+        }
+        setHighlighted(true);
+        highlightTimer = setTimeout(() => {
+          if (!cancelled) setHighlighted(false);
+        }, 1800);
+      });
+      return () => {
+        cancelled = true;
+        if (highlightTimer) clearTimeout(highlightTimer);
+      };
+    }, [focusTick]);
     return h(
       "section",
-      { className: "tsSuggestionSection", "aria-label": T(t, "reports.suggestions.title") },
+      {
+        id: "ts-report-suggestions",
+        ref: sectionRef,
+        tabIndex: -1,
+        className: cx("tsSuggestionSection", highlighted && "tsSuggestionSectionFocus"),
+        "aria-label": T(t, "reports.suggestions.title")
+      },
       h(
         "div",
         { className: "tsSuggestionHead" },
@@ -7272,7 +7518,7 @@ ${formatValue(value)}`;
 
   // src/client/reports.js
   var EMPTY_ADVISOR_TABLES = { loading: false, error: "", tables: [], tableCount: 0, truncated: false };
-  function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab }) {
+  function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, focusSuggestionsTick }) {
     const connections = data.connections;
     const reports = data.reports;
     const dashboards = data.dashboards;
@@ -8373,7 +8619,8 @@ ${formatValue(value)}`;
         busy: suggestionBusy,
         onAccept: acceptSuggestion,
         onDismiss: dismissSuggestion,
-        onClear: clearSuggestions
+        onClear: clearSuggestions,
+        focusTick: focusSuggestionsTick
       }),
       connections.length > 0 && reports.length > 0 ? h(
         "div",
@@ -8785,6 +9032,244 @@ ${formatValue(value)}`;
     return `${base}${scoped}${noted}`;
   }
 
+  // shared/dashboard-template.js
+  var DASHBOARD_TEMPLATE_FORMAT = "dsh-database-studio.dashboard-template";
+  var DASHBOARD_TEMPLATE_VERSION = 1;
+  var DASHBOARD_TEMPLATE_MAX_CONNECTIONS = 20;
+  var DASHBOARD_TEMPLATE_MAX_REPORTS = 50;
+  var DASHBOARD_TEMPLATE_MAX_WIDGETS = 50;
+  var DASHBOARD_TEMPLATE_MAX_TEXT = 1e6;
+  var REPORT_TEXT_FIELDS = Object.freeze([
+    ["description", 500],
+    ["xField", 256],
+    ["unit", 20],
+    ["seriesField", 256],
+    ["severityField", 256],
+    ["messageField", 256],
+    ["stateField", 256]
+  ]);
+  var REPORT_NUMBER_FIELDS = Object.freeze([
+    "gaugeMin",
+    "gaugeMax",
+    "gaugeWarn",
+    "gaugeDanger",
+    "histogramBins"
+  ]);
+  function isRecord(value) {
+    return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+  function optionalText(value, max) {
+    return typeof value === "string" ? value.trim().slice(0, max) : "";
+  }
+  function normalized(value) {
+    return typeof value === "string" ? value.trim().toLowerCase() : "";
+  }
+  function readDashboardTemplate(input) {
+    let value = input;
+    if (typeof input === "string") {
+      if (input.length > DASHBOARD_TEMPLATE_MAX_TEXT) return { ok: false, code: "template-too-large" };
+      try {
+        value = JSON.parse(input);
+      } catch {
+        return { ok: false, code: "template-json" };
+      }
+    }
+    if (!isRecord(value)) return { ok: false, code: "template-shape" };
+    if (value.format !== DASHBOARD_TEMPLATE_FORMAT) return { ok: false, code: "template-format" };
+    if (value.version !== DASHBOARD_TEMPLATE_VERSION) return { ok: false, code: "template-version" };
+    if (!Array.isArray(value.connections) || !Array.isArray(value.reports) || !isRecord(value.dashboard)) {
+      return { ok: false, code: "template-shape" };
+    }
+    const rawWidgets = value.dashboard.widgets;
+    if (!Array.isArray(rawWidgets)) return { ok: false, code: "template-shape" };
+    if (value.connections.length > DASHBOARD_TEMPLATE_MAX_CONNECTIONS || value.reports.length > DASHBOARD_TEMPLATE_MAX_REPORTS || rawWidgets.length > DASHBOARD_TEMPLATE_MAX_WIDGETS) {
+      return { ok: false, code: "template-too-large" };
+    }
+    const connections = [];
+    const connectionIds = /* @__PURE__ */ new Set();
+    for (const raw of value.connections) {
+      if (!isRecord(raw) || typeof raw.id !== "string" || raw.id.trim() === "") {
+        return { ok: false, code: "template-shape" };
+      }
+      const id = raw.id.trim();
+      if (id.length > 100 || connectionIds.has(id)) return { ok: false, code: "template-shape", ref: id };
+      const kind = optionalText(raw.kind, 40);
+      const database = optionalText(raw.database, 200);
+      if (kind === "" || database === "") return { ok: false, code: "template-shape", ref: id };
+      connectionIds.add(id);
+      connections.push({
+        id,
+        name: optionalText(raw.name, 100),
+        kind,
+        database,
+        superTable: optionalText(raw.superTable, 256)
+      });
+    }
+    const reports = [];
+    const reportIds = /* @__PURE__ */ new Set();
+    for (const raw of value.reports) {
+      if (!isRecord(raw) || typeof raw.id !== "string" || raw.id.trim() === "") {
+        return { ok: false, code: "template-shape" };
+      }
+      const id = raw.id.trim();
+      if (id.length > 100 || reportIds.has(id)) return { ok: false, code: "template-shape", ref: id };
+      const connectionId = optionalText(raw.connectionId, 100);
+      if (!connectionIds.has(connectionId)) {
+        return { ok: false, code: "template-connection-missing", ref: connectionId || id };
+      }
+      if (typeof raw.name !== "string" || typeof raw.sql !== "string") {
+        return { ok: false, code: "template-shape", ref: id };
+      }
+      if (raw.chartType !== void 0 && typeof raw.chartType !== "string") {
+        return { ok: false, code: "template-shape", ref: id };
+      }
+      if (raw.yFields !== void 0 && (!Array.isArray(raw.yFields) || raw.yFields.some((field) => typeof field !== "string"))) {
+        return { ok: false, code: "template-shape", ref: id };
+      }
+      reportIds.add(id);
+      const report = {
+        id,
+        name: raw.name.trim().slice(0, 100),
+        connectionId,
+        sql: raw.sql.slice(0, 2e4),
+        chartType: raw.chartType === void 0 ? "line" : raw.chartType,
+        yFields: raw.yFields === void 0 ? [] : raw.yFields.map((field) => field.slice(0, 256))
+      };
+      for (const [field, max] of REPORT_TEXT_FIELDS) report[field] = optionalText(raw[field], max);
+      for (const field of REPORT_NUMBER_FIELDS) {
+        if (raw[field] === void 0) {
+          report[field] = void 0;
+        } else if (raw[field] === null || typeof raw[field] === "number" || typeof raw[field] === "string") {
+          report[field] = raw[field];
+        } else {
+          return { ok: false, code: "template-shape", ref: id };
+        }
+      }
+      reports.push(report);
+    }
+    const widgets = [];
+    const widgetIds = /* @__PURE__ */ new Set();
+    for (const raw of rawWidgets) {
+      if (!isRecord(raw) || typeof raw.reportId !== "string") return { ok: false, code: "template-shape" };
+      const reportId = raw.reportId.trim();
+      if (!reportIds.has(reportId)) return { ok: false, code: "template-report-missing", ref: reportId };
+      let id = optionalText(raw.id, 100);
+      if (id === "" || widgetIds.has(id)) id = "";
+      else widgetIds.add(id);
+      const widget = { id, reportId };
+      for (const field of ["x", "y", "w", "h"]) {
+        if (raw[field] === void 0) continue;
+        if (raw[field] === null) continue;
+        if (!Number.isFinite(Number(raw[field]))) {
+          return { ok: false, code: "template-shape", ref: reportId };
+        }
+        widget[field] = Number(raw[field]);
+      }
+      widgets.push(widget);
+    }
+    const refreshIntervalSec = value.dashboard.refreshIntervalSec;
+    if (refreshIntervalSec !== void 0 && refreshIntervalSec !== null && typeof refreshIntervalSec !== "number" && typeof refreshIntervalSec !== "string") {
+      return { ok: false, code: "template-shape" };
+    }
+    return {
+      ok: true,
+      template: {
+        format: DASHBOARD_TEMPLATE_FORMAT,
+        version: DASHBOARD_TEMPLATE_VERSION,
+        readOnly: true,
+        connections,
+        reports,
+        dashboard: {
+          name: optionalText(value.dashboard.name, 100),
+          description: optionalText(value.dashboard.description, 500),
+          theme: optionalText(value.dashboard.theme, 40) || "classic",
+          themeAccent: optionalText(value.dashboard.themeAccent, 40),
+          themePalette: optionalText(value.dashboard.themePalette, 40),
+          refreshIntervalSec: refreshIntervalSec ?? void 0,
+          widgets
+        }
+      }
+    };
+  }
+  function suggestConnectionMapping(placeholders, connections) {
+    const mapping = {};
+    const list = Array.isArray(placeholders) ? placeholders : [];
+    const locals = (Array.isArray(connections) ? connections : []).filter((connection) => connection && typeof connection.id === "string");
+    for (const placeholder of list) {
+      if (!placeholder || typeof placeholder.id !== "string") continue;
+      const id = placeholder.id.trim();
+      if (id === "") continue;
+      const kind = normalized(placeholder.kind);
+      const database = normalized(placeholder.database);
+      const superTable = normalized(placeholder.superTable);
+      const name = normalized(placeholder.name);
+      const sameKind = locals.filter((connection) => normalized(connection.kind) === kind);
+      const suggestion = sameKind.find((connection) => normalized(connection.database) === database && normalized(connection.superTable) === superTable) || sameKind.find((connection) => normalized(connection.database) === database) || (name === "" ? void 0 : sameKind.find((connection) => normalized(connection.name) === name)) || (sameKind.length === 1 ? sameKind[0] : void 0);
+      mapping[id] = suggestion ? suggestion.id : "";
+    }
+    return mapping;
+  }
+
+  // src/client/dashboard-template-logic.js
+  var TEMPLATE_ERROR_KEYS = Object.freeze({
+    "template-json": "dash.template.errors.templateJson",
+    "template-shape": "dash.template.errors.templateShape",
+    "template-format": "dash.template.errors.templateFormat",
+    "template-version": "dash.template.errors.templateVersion",
+    "template-too-large": "dash.template.errors.templateTooLarge",
+    "template-connection-missing": "dash.template.errors.templateConnectionMissing",
+    "template-report-missing": "dash.template.errors.templateReportMissing"
+  });
+  var THEME_KEYS = Object.freeze({
+    classic: "dash.themeClassic",
+    custom: "dash.themeCustom",
+    cockpit: "dash.themeCockpit",
+    "cockpit-frost": "dash.themeCockpitFrost",
+    "cockpit-deep": "dash.themeCockpitDeep",
+    "cockpit-mist": "dash.themeCockpitMist",
+    "cockpit-galaxy": "dash.themeCockpitGalaxy",
+    sea: "dash.themePreset.sea",
+    forest: "dash.themePreset.forest",
+    amber: "dash.themePreset.amber",
+    violet: "dash.themePreset.violet"
+  });
+  var ILLEGAL_FILENAME_CHARS = /* @__PURE__ */ new Set([
+    "/",
+    ":",
+    "*",
+    "?",
+    '"',
+    "<",
+    ">",
+    "|",
+    String.fromCharCode(92)
+  ]);
+  function templateFileName(name) {
+    const raw = typeof name === "string" ? name.trim() : "";
+    let safe = "";
+    for (const char of raw) {
+      const code = char.charCodeAt(0);
+      safe += code < 32 || code === 127 || ILLEGAL_FILENAME_CHARS.has(char) ? "-" : char;
+    }
+    safe = safe.replace(/-+/g, "-").replace(/^[\s.-]+|[\s.-]+$/g, "").slice(0, 80);
+    return `${safe || "dashboard"}.dashboard-template.json`;
+  }
+  function templateChartLabel(t, chartType) {
+    return CHART_TYPES.includes(chartType) ? T(t, `chart.${chartType}`) : String(chartType || "");
+  }
+  function templateThemeLabel(t, theme) {
+    const key = THEME_KEYS[theme];
+    return key ? T(t, key) : String(theme || "");
+  }
+  function templateErrorMessage(t, code) {
+    return T(t, TEMPLATE_ERROR_KEYS[code] || "dash.template.errors.templateShape");
+  }
+  function templateMappingReady(template, mapping) {
+    if (!template || !Array.isArray(template.connections)) return false;
+    const values = mapping && typeof mapping === "object" ? mapping : {};
+    return template.connections.every((placeholder) => typeof placeholder?.id === "string" && typeof values[placeholder.id] === "string" && values[placeholder.id] !== "");
+  }
+
   // src/client/dashboard-widget.js
   function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, t, theme }) {
     const [result, setResult] = useState(null);
@@ -9149,7 +9634,10 @@ ${formatValue(value)}`;
               h("h3", { className: "tsCardTitle tsReportTitle", title: suggestion.name }, suggestion.name),
               h("span", { className: "tsBadge tsReportBadge" }, suggestionThemeLabel(t, theme))
             ),
-            description ? h("p", { className: "tsReportDesc", title: description }, description) : null
+            h("p", {
+              className: cx("tsReportDesc", !description && "tsReportDescEmpty"),
+              title: description || void 0
+            }, description || T(t, "reports.noDescription"))
           )
         ),
         h(
@@ -9190,11 +9678,81 @@ ${formatValue(value)}`;
       )
     );
   }
-  function DashboardSuggestionsSection({ suggestions, reportById, t, busy, onAccept, onDismiss, onClear }) {
+  function DashboardSuggestionsSection({
+    suggestions,
+    reportById,
+    t,
+    busy,
+    onAccept,
+    onDismiss,
+    onClear,
+    focusTick = 0
+  }) {
     if (!Array.isArray(suggestions) || suggestions.length === 0) return null;
+    return h(DashboardSuggestionsContent, {
+      suggestions,
+      reportById,
+      t,
+      busy,
+      onAccept,
+      onDismiss,
+      onClear,
+      focusTick
+    });
+  }
+  function DashboardSuggestionsContent({
+    suggestions,
+    reportById,
+    t,
+    busy,
+    onAccept,
+    onDismiss,
+    onClear,
+    focusTick
+  }) {
+    const sectionRef = useRef(null);
+    const [highlighted, setHighlighted] = useState(false);
+    useEffect(() => {
+      if (!focusTick) return void 0;
+      let cancelled = false;
+      let highlightTimer;
+      requestFrame(() => {
+        if (cancelled) return;
+        const element = sectionRef.current;
+        if (!element) return;
+        if (typeof element.scrollIntoView === "function") {
+          try {
+            element.scrollIntoView({ block: "start", behavior: "smooth" });
+          } catch {
+            element.scrollIntoView();
+          }
+        }
+        if (typeof element.focus === "function") {
+          try {
+            element.focus({ preventScroll: true });
+          } catch {
+            element.focus();
+          }
+        }
+        setHighlighted(true);
+        highlightTimer = setTimeout(() => {
+          if (!cancelled) setHighlighted(false);
+        }, 1800);
+      });
+      return () => {
+        cancelled = true;
+        if (highlightTimer) clearTimeout(highlightTimer);
+      };
+    }, [focusTick]);
     return h(
       "section",
-      { className: "tsSuggestionSection", "aria-label": T(t, "dash.suggestions.title") },
+      {
+        id: "ts-dashboard-suggestions",
+        ref: sectionRef,
+        tabIndex: -1,
+        className: cx("tsSuggestionSection", highlighted && "tsSuggestionSectionFocus"),
+        "aria-label": T(t, "dash.suggestions.title")
+      },
       h(
         "div",
         { className: "tsSuggestionHead" },
@@ -9274,7 +9832,15 @@ ${formatValue(value)}`;
       )
     );
   }
-  function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, setPageCockpit }) {
+  function DashboardsView({
+    data,
+    onRefresh,
+    t,
+    setLeaveGuard,
+    setActiveTab,
+    setPageCockpit,
+    focusDashboardSuggestionsTick
+  }) {
     const dashboards = data.dashboards;
     const reports = data.reports;
     const connections = data.connections;
@@ -9310,6 +9876,14 @@ ${formatValue(value)}`;
     const [advisorSending, setAdvisorSending] = useState(false);
     const [advisorError, setAdvisorError] = useState("");
     const [suggestionBusy, setSuggestionBusy] = useState(false);
+    const [exporting, setExporting] = useState(false);
+    const [templateOpen, setTemplateOpen] = useState(false);
+    const [templateText, setTemplateText] = useState("");
+    const [templateParsed, setTemplateParsed] = useState(null);
+    const [templateMapping, setTemplateMapping] = useState({});
+    const [templateName, setTemplateName] = useState("");
+    const [templateError, setTemplateError] = useState("");
+    const [templateImporting, setTemplateImporting] = useState(false);
     const canvasRef = useRef(null);
     const pointerDragRef = useRef(null);
     const refreshInFlightRef = useRef(false);
@@ -9590,6 +10164,112 @@ ${formatValue(value)}`;
         }
       } finally {
         setAdvisorSending(false);
+      }
+    };
+    const openTemplateImport = () => {
+      setTemplateOpen(true);
+      setTemplateText("");
+      setTemplateParsed(null);
+      setTemplateMapping({});
+      setTemplateName("");
+      setTemplateError("");
+      setFlash("");
+      setError("");
+      setNewOpen(false);
+    };
+    const closeTemplateImport = () => {
+      if (templateImporting) return;
+      setTemplateOpen(false);
+      setTemplateParsed(null);
+      setTemplateError("");
+    };
+    const previewTemplate = () => {
+      const result = readDashboardTemplate(templateText);
+      if (!result.ok) {
+        setTemplateParsed(null);
+        setTemplateError(templateErrorMessage(t, result.code));
+        return;
+      }
+      setTemplateParsed(result.template);
+      setTemplateName(result.template.dashboard.name || "");
+      setTemplateMapping(suggestConnectionMapping(result.template.connections, connections));
+      setTemplateError("");
+    };
+    const onTemplateTextChange = (value) => {
+      setTemplateText(value);
+      setTemplateParsed(null);
+      setTemplateError("");
+    };
+    const readTemplateFile = async (event) => {
+      const input = event && event.target ? event.target : null;
+      const file = input && input.files ? input.files[0] : null;
+      if (!file) return;
+      try {
+        const text = typeof file.text === "function" ? await file.text() : "";
+        setTemplateText(text);
+        setTemplateParsed(null);
+        setTemplateError("");
+      } catch (err) {
+        setTemplateError(errorMessage(err));
+      } finally {
+        if (input) input.value = "";
+      }
+    };
+    const updateTemplateMapping = (placeholderId, connectionId) => {
+      setTemplateMapping((previous) => ({ ...previous, [placeholderId]: connectionId }));
+      setTemplateError("");
+    };
+    const importTemplate = async (event) => {
+      if (event && event.preventDefault) event.preventDefault();
+      if (!templateParsed || templateImporting) return;
+      if (!templateMappingReady(templateParsed, templateMapping)) {
+        setTemplateError(T(t, "dash.template.unmapped"));
+        return;
+      }
+      setTemplateImporting(true);
+      setTemplateError("");
+      try {
+        const result = await callApi(RPC_ACTIONS.DASHBOARDS_IMPORT, {
+          template: templateParsed,
+          connectionMap: templateMapping,
+          dashboardName: templateName.trim() || void 0
+        });
+        await onRefresh().catch(() => {
+        });
+        if (result && result.dashboard && result.dashboard.id) setSelectedId(result.dashboard.id);
+        setTemplateOpen(false);
+        setTemplateParsed(null);
+        setTemplateText("");
+        setTemplateMapping({});
+        setTemplateName("");
+        setFlash(T(t, "dash.template.importDone", {
+          name: result && result.dashboard ? result.dashboard.name : templateParsed.dashboard.name,
+          reports: result && Array.isArray(result.reports) ? result.reports.length : templateParsed.reports.length
+        }));
+      } catch (err) {
+        setTemplateError(errorMessage(err));
+      } finally {
+        setTemplateImporting(false);
+      }
+    };
+    const exportTemplate = async () => {
+      if (!current || exporting) return;
+      setExporting(true);
+      setError("");
+      setFlash("");
+      try {
+        const template = await callApi(RPC_ACTIONS.DASHBOARDS_EXPORT, { id: current.id });
+        const name = template && template.dashboard ? template.dashboard.name : current.name;
+        const filename = templateFileName(name);
+        if (!downloadTextFile(filename, JSON.stringify(template, null, 2))) {
+          setError(T(t, "dash.template.exportUnavailable"));
+          return;
+        }
+        setFlash(T(t, "dash.template.exported", { name, file: filename }));
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setExporting(false);
       }
     };
     const updateDraft = (mutator) => {
@@ -9902,8 +10582,170 @@ ${formatValue(value)}`;
       busy: suggestionBusy,
       onAccept: acceptDashboardSuggestion,
       onDismiss: dismissDashboardSuggestion,
-      onClear: clearDashboardSuggestions
+      onClear: clearDashboardSuggestions,
+      focusTick: focusDashboardSuggestionsTick
     }) : null;
+    const templatePlaceholders = templateParsed ? templateParsed.connections : [];
+    const templateBar = templateOpen ? h(
+      "form",
+      { className: "tsTemplateBar", onSubmit: importTemplate },
+      h(
+        "div",
+        { className: "tsTemplateHead" },
+        h("strong", null, T(t, "dash.template.importTitle")),
+        h("span", { className: "ts-help" }, T(t, "dash.template.importDesc"))
+      ),
+      templateError ? h(Banner, { variant: "error", onClose: () => setTemplateError(""), closeLabel: T(t, "common.close") }, templateError) : null,
+      h(
+        "div",
+        { className: "tsTemplateInputArea" },
+        h("label", { className: "ts-label", htmlFor: "ts-template-json" }, T(t, "dash.template.pasteLabel")),
+        h("textarea", {
+          id: "ts-template-json",
+          className: "ts-input ts-textarea tsTemplateTextarea",
+          value: templateText,
+          spellCheck: false,
+          disabled: templateImporting,
+          placeholder: T(t, "dash.template.pastePlaceholder"),
+          onChange: (event) => onTemplateTextChange(event.target.value)
+        })
+      ),
+      h(
+        "div",
+        { className: "tsTemplateFileRow" },
+        h(
+          "label",
+          { className: "ts-btn", htmlFor: "ts-template-file" },
+          h(Icon, { name: "upload", size: 14 }),
+          T(t, "dash.template.chooseFile")
+        ),
+        h("input", {
+          id: "ts-template-file",
+          type: "file",
+          accept: ".json,application/json",
+          className: "ts-srOnly",
+          disabled: templateImporting,
+          onChange: readTemplateFile
+        }),
+        h("button", {
+          type: "button",
+          className: "ts-btn",
+          disabled: templateImporting || templateText.trim() === "",
+          onClick: previewTemplate
+        }, h(Icon, { name: "eye", size: 14 }), T(t, "dash.template.preview"))
+      ),
+      templateParsed ? h(
+        "div",
+        { className: "tsTemplatePreview" },
+        h(
+          "div",
+          { className: "tsTemplatePreviewHead" },
+          h("strong", null, T(t, "dash.template.previewTitle")),
+          h("span", { className: "tsTemplateSummary" }, T(t, "dash.template.summary", {
+            reports: templateParsed.reports.length,
+            widgets: templateParsed.dashboard.widgets.length,
+            theme: templateThemeLabel(t, templateParsed.dashboard.theme)
+          }))
+        ),
+        h(
+          Field,
+          { label: T(t, "dash.template.dashboardName"), htmlFor: "ts-template-name" },
+          h("input", {
+            id: "ts-template-name",
+            className: "ts-input",
+            type: "text",
+            value: templateName,
+            maxLength: 100,
+            disabled: templateImporting,
+            onChange: (event) => {
+              setTemplateName(event.target.value);
+              setTemplateError("");
+            }
+          })
+        ),
+        h(
+          "div",
+          { className: "tsTemplateSection" },
+          h("h4", { className: "tsTemplateSectionTitle" }, T(t, "dash.template.connectionsTitle")),
+          h("p", { className: "ts-help" }, T(t, "dash.template.connectionsHelp")),
+          templatePlaceholders.length === 0 ? h("p", { className: "ts-help" }, T(t, "dash.template.noConnections")) : h("div", { className: "tsTemplateConnList" }, templatePlaceholders.map((placeholder) => {
+            const candidates = connections.filter((connection) => connection.kind === placeholder.kind);
+            const selected = templateMapping[placeholder.id] || "";
+            const meta = [placeholder.kind, placeholder.database, placeholder.superTable].filter(Boolean).join(" \xB7 ");
+            return h(
+              "div",
+              { key: placeholder.id, className: "tsTemplateConnRow" },
+              h(
+                "div",
+                { className: "tsTemplateConnInfo" },
+                h("strong", null, placeholder.name || placeholder.id),
+                h("span", { className: "tsTemplateConnMeta" }, meta)
+              ),
+              candidates.length === 0 ? h(
+                "span",
+                { className: "ts-help tsDangerText" },
+                T(t, "dash.template.noConnectionKind", { kind: placeholder.kind })
+              ) : h(
+                "select",
+                {
+                  className: "ts-input ts-select tsTemplateConnSelect",
+                  value: selected,
+                  disabled: templateImporting,
+                  "aria-label": T(t, "dash.template.selectConnectionAria", { name: placeholder.name || placeholder.id }),
+                  onChange: (event) => updateTemplateMapping(placeholder.id, event.target.value)
+                },
+                h("option", { value: "" }, T(t, "dash.template.selectConnection")),
+                candidates.map((connection) => h(
+                  "option",
+                  { key: connection.id, value: connection.id },
+                  `${connection.name} \xB7 ${connection.database}${connection.superTable ? ` \xB7 ${connection.superTable}` : ""}`
+                ))
+              )
+            );
+          }))
+        ),
+        h(
+          "div",
+          { className: "tsTemplateSection" },
+          h("h4", { className: "tsTemplateSectionTitle" }, T(t, "dash.template.reportsTitle")),
+          templateParsed.reports.length === 0 ? h("p", { className: "ts-help" }, T(t, "dash.template.noReports")) : h("div", { className: "tsTemplateReportList" }, templateParsed.reports.map((report) => {
+            const placeholder = templatePlaceholders.find((item) => item.id === report.connectionId);
+            return h(
+              "article",
+              { key: report.id, className: "tsTemplateReport" },
+              h(
+                "div",
+                { className: "tsTemplateReportHead" },
+                h("strong", null, report.name || T(t, "dash.template.untitledReport")),
+                h("span", { className: "tsTemplateReportMeta" }, templateChartLabel(t, report.chartType)),
+                placeholder ? h("span", { className: "tsTemplateReportMeta" }, placeholder.name || placeholder.id) : null
+              ),
+              h("pre", { className: "tsTemplateSql" }, report.sql || "")
+            );
+          }))
+        ),
+        h("p", { className: "ts-help" }, T(t, "dash.template.readOnlyNote"))
+      ) : null,
+      h(
+        "div",
+        { className: "tsAdvisorActions" },
+        h(
+          "button",
+          { type: "button", className: "ts-btn", onClick: closeTemplateImport, disabled: templateImporting },
+          T(t, "cancel")
+        ),
+        h(
+          "button",
+          {
+            type: "submit",
+            className: "ts-btn ts-btnPrimary",
+            disabled: templateImporting || !templateParsed || !templateMappingReady(templateParsed, templateMapping)
+          },
+          templateImporting ? h(Spinner) : h(Icon, { name: "check", size: 14 }),
+          T(t, templateImporting ? "dash.template.importing" : "dash.template.importAction")
+        )
+      )
+    ) : null;
     const header = h(
       "div",
       { className: "tsSectionHead" },
@@ -9916,6 +10758,26 @@ ${formatValue(value)}`;
       !editing && !newOpen ? h(
         "div",
         { className: "tsHeadActions" },
+        h("button", {
+          type: "button",
+          className: "ts-btn",
+          onClick: openTemplateImport,
+          disabled: templateImporting,
+          "aria-expanded": templateOpen,
+          title: T(t, "dash.template.importHint")
+        }, h(Icon, { name: "upload", size: 14 }), T(t, "dash.template.import")),
+        current ? h(
+          "button",
+          {
+            type: "button",
+            className: "ts-btn",
+            onClick: exportTemplate,
+            disabled: exporting || saving,
+            title: T(t, "dash.template.exportHint")
+          },
+          exporting ? h(Spinner) : h(Icon, { name: "download", size: 14 }),
+          T(t, exporting ? "dash.template.exporting" : "dash.template.export")
+        ) : null,
         h("button", {
           type: "button",
           className: "ts-btn",
@@ -9943,6 +10805,7 @@ ${formatValue(value)}`;
         flash ? h(Banner, { variant: "success", onClose: () => setFlash(""), closeLabel: T(t, "common.close") }, flash) : null,
         error ? h(Banner, { variant: "error", onClose: () => setError(""), closeLabel: T(t, "common.close") }, error) : null,
         advisorForm,
+        templateBar,
         newForm,
         suggestionsSection,
         newOpen ? null : h(EmptyState, {
@@ -9966,6 +10829,7 @@ ${formatValue(value)}`;
         flash ? h(Banner, { variant: "success", onClose: () => setFlash(""), closeLabel: T(t, "common.close") }, flash) : null,
         error ? h(Banner, { variant: "error", onClose: () => setError(""), closeLabel: T(t, "common.close") }, error) : null,
         advisorForm,
+        templateBar,
         newForm,
         suggestionsSection
       );
@@ -10346,6 +11210,7 @@ ${formatValue(value)}`;
       flash ? h(Banner, { variant: "success", onClose: () => setFlash(""), closeLabel: T(t, "common.close") }, flash) : null,
       error ? h(Banner, { variant: "error", onClose: () => setError(""), closeLabel: T(t, "common.close") }, error) : null,
       advisorForm,
+      templateBar,
       newForm,
       suggestionsSection,
       toolbar,
@@ -10570,17 +11435,18 @@ ${formatValue(value)}`;
 .tsDot { opacity: 0.6; }
 .tsSqlSnippet { margin: 0; max-height: 104px; padding: 10px 12px; overflow: auto; border: 1px solid var(--ts-ui-border-l1); border-radius: 8px; background: var(--ts-ui-bg-base); color: var(--ts-ui-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre; tab-size: 2; }
 /* Report library cards: an accent glyph, a calm hierarchy and a compact SQL preview. */
-.tsReportGrid { gap: 8px; align-items: stretch; }
+.tsReportGrid { gap: 8px; align-items: stretch; grid-auto-rows: 1fr; }
 .tsReportCard { --ts-report-accent: var(--ts-ui-brand-primary); --ts-card-accent: var(--ts-report-accent); --ts-report-ink: color-mix(in srgb, var(--ts-report-accent) 58%, var(--ts-ui-label-primary)); position: relative; gap: 13px; padding: 18px 20px 20px; overflow: hidden; }
 /* Saved report cards use a square footprint so the library reads as even tiles; suggestion cards hold a fixed-height chart preview and stay auto-height.
    Like connection cards, saved-report columns are capped at the square card's 320px so tiles fill their columns instead of leaving wide gaps. */
 .tsReportGrid:not(.tsSuggestionGrid) { grid-template-columns: repeat(auto-fill, minmax(0, 320px)); justify-content: start; }
 .tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard { aspect-ratio: 1 / 1; max-height: 320px; }
-.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsSqlBlock { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
-.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsSqlSnippet { flex: 1 1 auto; min-height: 0; }
-.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsReportHead,
-.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsReportMeta { flex: none; }
-.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsDeleteNotice { flex: none; }
+.tsReportGrid > .tsReportCard .tsSqlBlock { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.tsReportGrid > .tsReportCard .tsSqlSnippet { flex: 1 1 auto; min-height: 0; }
+.tsReportGrid > .tsReportCard .tsReportHead,
+.tsReportGrid > .tsReportCard .tsReportMeta,
+.tsReportGrid > .tsReportCard .tsDeleteNotice,
+.tsReportGrid > .tsReportCard .tsSuggestionPreview { flex: none; }
 .tsReportCard::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; pointer-events: none; opacity: .82; background: linear-gradient(90deg, var(--ts-report-accent), color-mix(in srgb, var(--ts-report-accent) 30%, transparent) 46%, transparent 92%); }
 .tsReportCard[data-chart-type="area"] { --ts-report-accent: var(--ts-ui-state-success-primary); }
 .tsReportCard[data-chart-type="bar"] { --ts-report-accent: var(--ts-ui-state-warn-primary); }
@@ -10604,7 +11470,8 @@ ${formatValue(value)}`;
 .tsReportLead { display: flex; flex: 1 1 220px; align-items: flex-start; gap: 12px; min-width: 0; }
 .tsReportGlyph { display: flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid color-mix(in srgb, var(--ts-report-accent) 24%, transparent); border-radius: 11px; color: var(--ts-report-ink); background: color-mix(in srgb, var(--ts-report-accent) 10%, transparent); }
 .tsReportHeading { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; }
-.tsReportTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 16px; line-height: 1.35; letter-spacing: -.01em; }
+/* Reserve two title lines so cards with a one-line title keep the same head height as wrapped ones. */
+.tsReportTitle { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 2.7em; overflow: hidden; font-size: 16px; line-height: 1.35; letter-spacing: -.01em; }
 .tsReportBadge { color: var(--ts-report-ink); border-color: color-mix(in srgb, var(--ts-report-accent) 28%, var(--ts-ui-border-l1)); background: color-mix(in srgb, var(--ts-report-accent) 8%, transparent); font-weight: 500; }
 .tsReportDesc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 3em; margin: 0; overflow: hidden; color: var(--ts-ui-label-secondary); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
 .tsReportDescEmpty { opacity: .66; font-style: italic; }
@@ -10777,6 +11644,31 @@ ${formatValue(value)}`;
 .tsNewDashForm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; padding: 12px; border: 1px solid var(--ts-ui-border-l1); border-radius: 12px; background: var(--ts-ui-bg-layer-1); }
 .tsNewDashForm .ts-input { flex: 1 1 220px; max-width: 420px; }
 .tsNewDashError { flex-basis: 100%; color: var(--ts-ui-state-error-primary); font-size: 12px; }
+.tsTemplateBar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--ts-ui-border-l2); border-radius: 10px; background: var(--ts-ui-bg-layer-1); }
+.tsTemplateHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.tsTemplateHead strong { font-size: 13px; font-weight: 600; }
+.tsTemplateInputArea { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tsTemplateTextarea { min-height: 120px; max-height: 260px; }
+.tsTemplateFileRow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tsTemplatePreview { display: flex; flex-direction: column; gap: 12px; padding-top: 10px; border-top: 1px solid var(--ts-ui-border-l1); }
+.tsTemplatePreviewHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.tsTemplatePreviewHead strong { font-size: 13px; font-weight: 600; }
+.tsTemplateSummary { color: var(--ts-ui-label-secondary); font-size: 12px; }
+.tsTemplateSection { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tsTemplateSectionTitle { margin: 0; font-size: 12.5px; font-weight: 600; }
+.tsTemplateConnList { display: flex; flex-direction: column; gap: 8px; }
+.tsTemplateConnRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--ts-ui-border-l1); border-radius: 8px; background: var(--ts-ui-bg-base); }
+.tsTemplateConnInfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tsTemplateConnInfo strong { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.tsTemplateConnMeta { color: var(--ts-ui-label-secondary); font-size: 11.5px; overflow-wrap: anywhere; }
+.tsTemplateConnSelect { flex: 0 1 280px; width: auto; min-width: 180px; max-width: 320px; }
+.tsTemplateReportList { display: flex; flex-direction: column; gap: 8px; }
+.tsTemplateReport { padding: 8px 10px; border: 1px solid var(--ts-ui-border-l1); border-radius: 8px; background: var(--ts-ui-bg-base); min-width: 0; }
+.tsTemplateReportHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.tsTemplateReportHead strong { font-size: 12.5px; font-weight: 600; overflow-wrap: anywhere; }
+.tsTemplateReportMeta { color: var(--ts-ui-label-secondary); font-size: 11.5px; }
+.tsTemplateSql { margin: 6px 0 0; padding: 8px; max-height: 140px; overflow: auto; border-radius: 6px; background: color-mix(in srgb, var(--ts-ui-label-primary) 4%, var(--ts-ui-bg-base)); color: var(--ts-ui-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .tsTemplateConnRow { align-items: stretch; flex-direction: column; } .tsTemplateConnSelect { flex: 1 1 auto; width: 100%; max-width: none; } }
 .tsDashToolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; margin-bottom: 12px; }
 .tsDashSelectWrap { display: flex; flex: 1 1 260px; flex-direction: column; gap: 5px; min-width: 0; max-width: 460px; }
 .ts-selectLabel { color: var(--ts-ui-label-secondary); font-size: 12px; }
@@ -11384,20 +12276,23 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
   .tsCockpitClockWrap { align-items: flex-start; }
   .tsDashThemeField { flex-wrap: wrap; }
 }
-.tsSuggestionSection { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; padding: 14px; border: 1px solid var(--ts-ui-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--ts-ui-brand-primary) 4%, var(--ts-ui-bg-layer-1)); }
+.tsSuggestionSection { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; padding: 14px; border: 1px solid var(--ts-ui-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--ts-ui-brand-primary) 4%, var(--ts-ui-bg-layer-1)); transition: outline-color .25s ease, box-shadow .25s ease; outline: 2px solid transparent; outline-offset: 2px; }
+.tsSuggestionSectionFocus { outline-color: var(--ts-ui-brand-primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ts-ui-brand-primary) 18%, transparent); }
 .tsSuggestionHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
 .tsSuggestionHeading { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .tsSuggestionTitle { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; font-weight: 600; color: var(--ts-ui-label-primary); }
 .tsSuggestionTitle svg { color: var(--ts-ui-brand-primary); flex: none; }
 .tsSuggestionCount { font-weight: 500; }
 .tsSuggestionHelp { margin: 0; color: var(--ts-ui-label-secondary); font-size: 12px; line-height: 1.5; }
-.tsSuggestionGrid { align-items: start; }
 .tsSuggestionCard { gap: 11px; }
 .tsSuggestionTag { margin-left: auto; }
 .tsSuggestionPreview { display: flex; flex-direction: column; height: 240px; min-height: 200px; min-width: 0; overflow: hidden; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; padding: 6px; background: var(--ts-ui-bg-base); }
 .tsSuggestionPreview > * { flex: 1; min-width: 0; min-height: 0; }
-.tsSuggestionList { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tsSuggestionList { display: grid; grid-auto-rows: 1fr; gap: 12px; min-width: 0; }
 .tsDashSuggestionCard { min-width: 0; }
+.tsDashSuggestionCard .tsReportHead,
+.tsDashSuggestionCard .tsReportMeta { flex: none; }
+.tsDashSuggestionCard .tsDashSuggestPreview { flex: 1 1 auto; align-content: start; min-height: 0; }
 .tsDashSuggestPreview { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-base); }
 .tsDashSuggestWidget { display: flex; flex-direction: column; min-width: 0; height: 180px; overflow: hidden; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-layer-1); }
 .tsDashSuggestWidgetHead { display: flex; flex: none; align-items: center; gap: 6px; min-height: 32px; padding: 6px 10px; border-bottom: 1px solid var(--ts-ui-border-l1); }
@@ -11421,19 +12316,30 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
     const [loadError, setLoadError] = useState("");
     const [initialized, setInitialized] = useState(false);
     const [pageCockpit, setPageCockpit] = useState(false);
+    const [focusSuggestionsTick, setFocusSuggestionsTick] = useState(0);
+    const [focusDashboardSuggestionsTick, setFocusDashboardSuggestionsTick] = useState(0);
     const leaveGuardRef = useRef(null);
     const pageRef = useRef(null);
+    const pendingIntentRef = useRef(null);
+    const intentSeqRef = useRef(0);
+    const aliveRef = useRef(true);
     const setLeaveGuard = useCallback((guard) => {
       leaveGuardRef.current = guard;
     }, []);
     const loadInitial = useCallback(async () => {
+      if (pendingIntentRef.current === null) pendingIntentRef.current = takePendingStudioIntent();
       setLoading(true);
       setLoadError("");
       try {
         const snapshot = await fetchState();
         setData(snapshot);
         if (!initialized) {
-          setActiveTab(chooseInitialTab(snapshot));
+          const latest = takePendingStudioIntent();
+          const intent = latest || pendingIntentRef.current;
+          pendingIntentRef.current = null;
+          setActiveTab(intent && typeof intent.tab === "string" && intent.tab ? intent.tab : chooseInitialTab(snapshot));
+          if (intent && intent.focus === REPORT_SUGGESTIONS_FOCUS) setFocusSuggestionsTick((tick) => tick + 1);
+          if (intent && intent.focus === DASHBOARD_SUGGESTIONS_FOCUS) setFocusDashboardSuggestionsTick((tick) => tick + 1);
           setInitialized(true);
         }
       } catch (err) {
@@ -11444,6 +12350,9 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
     }, [initialized]);
     useEffect(() => {
       loadInitial();
+    }, []);
+    useEffect(() => () => {
+      aliveRef.current = false;
     }, []);
     const refresh = useCallback(async () => {
       const snapshot = await fetchState();
@@ -11479,6 +12388,35 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
       });
       return true;
     }, [activeTab]);
+    useEffect(() => {
+      const unsubscribe = subscribeStudioIntents((intent) => {
+        consumeStudioIntent(intent);
+        if (!intent) return;
+        if (!initialized) {
+          pendingIntentRef.current = intent;
+          return;
+        }
+        const seq = ++intentSeqRef.current;
+        const targetTab = typeof intent.tab === "string" && intent.tab ? intent.tab : "reports";
+        const focus = intent.focus;
+        refresh().catch(() => {
+        }).then(() => {
+          if (!aliveRef.current || seq !== intentSeqRef.current) return;
+          if (!switchTab(targetTab)) return;
+          if (focus === REPORT_SUGGESTIONS_FOCUS) setFocusSuggestionsTick((tick) => tick + 1);
+          else if (focus === DASHBOARD_SUGGESTIONS_FOCUS) setFocusDashboardSuggestionsTick((tick) => tick + 1);
+        });
+      });
+      return unsubscribe;
+    }, [initialized, refresh, switchTab]);
+    useEffect(() => {
+      if (!focusSuggestionsTick && !focusDashboardSuggestionsTick) return void 0;
+      const timer = setTimeout(() => {
+        setFocusSuggestionsTick(0);
+        setFocusDashboardSuggestionsTick(0);
+      }, 4e3);
+      return () => clearTimeout(timer);
+    }, [focusSuggestionsTick, focusDashboardSuggestionsTick]);
     const tabs = data ? [
       { id: "dashboards", label: T(t, "tab.dashboards"), icon: "dashboard", count: data.dashboards.length },
       { id: "reports", label: T(t, "tab.reports"), icon: "chart", count: data.reports.length },
@@ -11555,7 +12493,9 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
         t,
         setLeaveGuard,
         setActiveTab: switchTab,
-        setPageCockpit
+        setPageCockpit,
+        focusSuggestionsTick,
+        focusDashboardSuggestionsTick
       };
       content = h(
         "div",
@@ -11588,6 +12528,302 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
     );
   }
 
+  // shared/tool-names.js
+  var PROPOSE_REPORT_TOOL_NAME = "db_propose_report";
+  var PROPOSE_DASHBOARD_TOOL_NAME = "db_propose_dashboard";
+
+  // src/client/proposal-turn.js
+  var PROPOSAL_AUTO_OPEN_WINDOW_MS = 2e4;
+  var HANDLED_TURN_LIMIT = 200;
+  var handledTurns = /* @__PURE__ */ new Map();
+  function isAppendToolResult(event) {
+    return Boolean(event) && event.type === "tool/result" && event.surfaceOp === "append";
+  }
+  function resultCallId(event) {
+    const message = event && event.data && event.data.message;
+    if (!message) return "";
+    const source = message.source;
+    if (source && source.callId !== void 0 && source.callId !== null) return String(source.callId);
+    if (message.toolCallId !== void 0 && message.toolCallId !== null) return String(message.toolCallId);
+    return "";
+  }
+  function normalizeProposalCount(value) {
+    const count = value && typeof value === "object" ? value.count : 0;
+    return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+  }
+  function createProposalDefinition({ kind, toolName }) {
+    return {
+      kind,
+      match: (event) => {
+        if (!event || typeof event !== "object") return null;
+        if (event.type === "turn/start") return { id: String(event.data.turn), role: "start" };
+        if (event.type === "tool/call") return { id: String(event.data.turn), role: "update" };
+        if (isAppendToolResult(event)) return { id: String(event.data.turn), role: "update" };
+        return null;
+      },
+      start: (_context, match) => ({
+        turn: match.event.data.turn,
+        calls: /* @__PURE__ */ new Map(),
+        count: 0
+      }),
+      update: (context, match) => {
+        const event = match.event;
+        const state = context.state ?? { turn: event?.data?.turn ?? 0, calls: /* @__PURE__ */ new Map(), count: 0 };
+        if (!event) return state;
+        if (event.type === "tool/call") {
+          const calls = new Map(state.calls);
+          calls.set(String(event.data.callId), String(event.data.name || ""));
+          return { ...state, calls };
+        }
+        if (!isAppendToolResult(event)) return state;
+        const message = event.data.message;
+        if (!message || message.isError === true || event.data.error !== void 0) return state;
+        if (state.calls.get(resultCallId(event)) !== toolName) return state;
+        return { ...state, count: state.count + 1 };
+      },
+      buildLocationData: (context, scope, previous) => {
+        const state = context.state;
+        if (scope !== "turn" || !state || state.count === 0) return null;
+        if (previous && previous.kind === "turn" && previous.turn === state.turn && previous.key === kind && previous.value && previous.value.count === state.count) return previous;
+        return {
+          kind: "turn",
+          turn: state.turn,
+          key: kind,
+          value: { count: state.count }
+        };
+      }
+    };
+  }
+  function isFreshClosedProposalTurn(turn, count, now = Date.now(), windowMs = PROPOSAL_AUTO_OPEN_WINDOW_MS) {
+    if (!(count > 0)) return false;
+    if (!turn || turn.status !== "closed") return false;
+    const endTime = turn.end && turn.end.time;
+    if (!Number.isFinite(endTime)) return false;
+    const age = now - endTime;
+    return age >= -5e3 && age <= windowMs;
+  }
+  function proposalTurnKey(turn, scope = "") {
+    if (!turn) return "";
+    const end = turn.end;
+    let base = "";
+    if (end && (end.seq !== void 0 || end.time !== void 0)) {
+      base = `end:${String(end.seq ?? "")}:${String(end.time ?? "")}`;
+    } else {
+      const start = turn.start;
+      if (start && (start.seq !== void 0 || start.time !== void 0)) {
+        base = `start:${String(start.seq ?? "")}:${String(start.time ?? "")}`;
+      }
+    }
+    if (!base) return "";
+    return scope ? `${scope}|${base}` : base;
+  }
+  function scopeHandledTurns(scope, create) {
+    let set = handledTurns.get(scope);
+    if (set === void 0 && create) {
+      set = /* @__PURE__ */ new Set();
+      handledTurns.set(scope, set);
+    }
+    return set;
+  }
+  function isProposalTurnHandled(turn, scope = "") {
+    const key = proposalTurnKey(turn, scope);
+    const set = scopeHandledTurns(scope, false);
+    return key !== "" && set !== void 0 && set.has(key);
+  }
+  function markProposalTurnHandled(turn, scope = "") {
+    const key = proposalTurnKey(turn, scope);
+    if (!key) return false;
+    const set = scopeHandledTurns(scope, true);
+    if (set.has(key)) return false;
+    set.add(key);
+    if (set.size > HANDLED_TURN_LIMIT) {
+      const oldest = set.values().next().value;
+      set.delete(oldest);
+    }
+    return true;
+  }
+  function readTurnProposalData(source, turn, key) {
+    if (source && typeof source.getSnapshot === "function") return source.getSnapshot();
+    return turn && turn.data && typeof turn.data.get === "function" ? turn.data.get(key) : void 0;
+  }
+  function useTurnProposalCount(turn, key) {
+    const source = turn && turn.data && typeof turn.data.source === "function" ? turn.data.source(key) : null;
+    const [value, setValue] = useState(() => readTurnProposalData(source, turn, key));
+    useEffect(() => {
+      if (!source || typeof source.subscribe !== "function") return void 0;
+      setValue(source.getSnapshot());
+      return source.subscribe(() => setValue(source.getSnapshot()));
+    }, [source]);
+    return normalizeProposalCount(value);
+  }
+  function canAutoOpenProposalSection(element) {
+    if (typeof document === "undefined" || typeof window === "undefined") return false;
+    if (document.visibilityState === "hidden") return false;
+    if (typeof document.hasFocus === "function" && !document.hasFocus()) return false;
+    const active = document.activeElement;
+    if (active) {
+      const tag = typeof active.tagName === "string" ? active.tagName.toUpperCase() : "";
+      if (active.isContentEditable || tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return false;
+    }
+    const viewHeight = window.innerHeight || 0;
+    const viewWidth = window.innerWidth || 0;
+    if (element && typeof element.getBoundingClientRect === "function" && viewHeight > 0 && viewWidth > 0) {
+      const rect = element.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) return false;
+      if (rect.bottom <= 0 || rect.top >= viewHeight || rect.right <= 0 || rect.left >= viewWidth) return false;
+    }
+    return true;
+  }
+  var TAIL_STYLE = {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: "8px",
+    margin: "6px 0",
+    padding: "8px 12px",
+    border: "1px solid rgba(127, 127, 127, 0.28)",
+    borderRadius: "10px",
+    background: "rgba(127, 127, 127, 0.08)",
+    fontSize: "13px",
+    lineHeight: 1.5
+  };
+  var TAIL_TEXT_STYLE = { display: "flex", flexDirection: "column", gap: "2px", minWidth: 0 };
+  var TAIL_TITLE_STYLE = { fontWeight: 600 };
+  var TAIL_HINT_STYLE = { opacity: 0.72, fontSize: "12px" };
+  var TAIL_BUTTON_STYLE = {
+    flex: "none",
+    padding: "3px 10px",
+    border: "1px solid rgba(127, 127, 127, 0.35)",
+    borderRadius: "6px",
+    background: "transparent",
+    color: "inherit",
+    fontSize: "12px",
+    lineHeight: 1.5,
+    cursor: "pointer"
+  };
+  function createProposalTurnTail({ kind, scope, copy, openView }) {
+    return function ProposalTurnTail({ turn, t }) {
+      const count = useTurnProposalCount(turn, kind);
+      const rootRef = useRef(null);
+      const autoAttemptedRef = useRef(false);
+      const turnStatus = turn && turn.status;
+      const turnEndSeq = turn && turn.end ? turn.end.seq : void 0;
+      const turnEndTime = turn && turn.end ? turn.end.time : void 0;
+      useEffect(() => {
+        if (count <= 0 || autoAttemptedRef.current) return void 0;
+        if (isProposalTurnHandled(turn, scope)) {
+          autoAttemptedRef.current = true;
+          return void 0;
+        }
+        if (!isFreshClosedProposalTurn(turn, count, Date.now())) return void 0;
+        let cancelled = false;
+        requestFrame(() => {
+          if (cancelled || autoAttemptedRef.current) return;
+          autoAttemptedRef.current = true;
+          if (!canAutoOpenProposalSection(rootRef.current)) return;
+          if (!markProposalTurnHandled(turn, scope)) return;
+          openView();
+        });
+        return () => {
+          cancelled = true;
+        };
+      }, [count, turnStatus, turnEndSeq, turnEndTime]);
+      if (count <= 0) return null;
+      return h(
+        "div",
+        { className: "tsProposalTurnTail", ref: rootRef, style: TAIL_STYLE },
+        h(
+          "div",
+          { className: "tsProposalTurnTailText", style: TAIL_TEXT_STYLE },
+          h(
+            "span",
+            { className: "tsProposalTurnTailTitle", style: TAIL_TITLE_STYLE },
+            T(t, copy.title, { count })
+          ),
+          h(
+            "span",
+            { className: "tsProposalTurnTailHint", style: TAIL_HINT_STYLE },
+            T(t, copy.hint, { count })
+          )
+        ),
+        h("button", {
+          type: "button",
+          className: "tsProposalTurnTailAction",
+          style: TAIL_BUTTON_STYLE,
+          onClick: () => {
+            markProposalTurnHandled(turn, scope);
+            openView();
+          }
+        }, T(t, copy.action))
+      );
+    };
+  }
+
+  // src/client/report-turn.js
+  var REPORT_PROPOSAL_KIND = "db-report-proposals";
+  var REPORT_PROPOSAL_DATA_KEY = REPORT_PROPOSAL_KIND;
+  var reportProposalDefinition = createProposalDefinition({
+    kind: REPORT_PROPOSAL_KIND,
+    toolName: PROPOSE_REPORT_TOOL_NAME
+  });
+  var ReportTurnTail = createProposalTurnTail({
+    kind: REPORT_PROPOSAL_DATA_KEY,
+    scope: REPORT_PROPOSAL_KIND,
+    copy: {
+      title: "reports.turnTail.title",
+      hint: "reports.turnTail.hint",
+      action: "reports.turnTail.action"
+    },
+    openView: requestReportSuggestionsView
+  });
+  function registerReportTurnPlugin() {
+    return {
+      name: `${PANEL_ID}:report-turn`,
+      inject: ["slots", "uiConversation"],
+      apply(subCtx) {
+        subCtx.uiConversation.events.register(reportProposalDefinition);
+        subCtx.slots.inject("conversation.chat.turnTail", () => subCtx.slots.register({
+          name: "conversation.chat.turnTail",
+          id: `${PANEL_ID}:report-proposals`,
+          locale: NS
+        }, ReportTurnTail));
+      }
+    };
+  }
+
+  // src/client/dashboard-turn.js
+  var DASHBOARD_PROPOSAL_KIND = "db-dashboard-proposals";
+  var DASHBOARD_PROPOSAL_DATA_KEY = DASHBOARD_PROPOSAL_KIND;
+  var dashboardProposalDefinition = createProposalDefinition({
+    kind: DASHBOARD_PROPOSAL_KIND,
+    toolName: PROPOSE_DASHBOARD_TOOL_NAME
+  });
+  var DashboardTurnTail = createProposalTurnTail({
+    kind: DASHBOARD_PROPOSAL_DATA_KEY,
+    scope: DASHBOARD_PROPOSAL_KIND,
+    copy: {
+      title: "dash.turnTail.title",
+      hint: "dash.turnTail.hint",
+      action: "dash.turnTail.action"
+    },
+    openView: requestDashboardSuggestionsView
+  });
+  function registerDashboardTurnPlugin() {
+    return {
+      name: `${PANEL_ID}:dashboard-turn`,
+      inject: ["slots", "uiConversation"],
+      apply(subCtx) {
+        subCtx.uiConversation.events.register(dashboardProposalDefinition);
+        subCtx.slots.inject("conversation.chat.turnTail", () => subCtx.slots.register({
+          name: "conversation.chat.turnTail",
+          id: `${PANEL_ID}:dashboard-proposals`,
+          locale: NS
+        }, DashboardTurnTail));
+      }
+    };
+  }
+
   // src/client/app.js
   var plugin = {
     inject: [...CLIENT_SERVICE_NAMES],
@@ -11603,15 +12839,24 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
         key: PANEL_ID,
         locale: NS
       }, StudioPage));
-      if (!canBindLocale(locale)) return;
-      const t = localeTranslator(locale);
-      injectSlot(slots, SLOT_SIDEBAR_PANELLIST, () => registerSlot(slots, {
-        name: SLOT_SIDEBAR_PANELLIST,
-        id: PANEL_ID,
-        order: 25,
-        locale: NS,
-        label: () => t("panel")
-      }, StudioIcon));
+      if (canBindLocale(locale)) {
+        const t = localeTranslator(locale);
+        injectSlot(slots, SLOT_SIDEBAR_PANELLIST, () => registerSlot(slots, {
+          name: SLOT_SIDEBAR_PANELLIST,
+          id: PANEL_ID,
+          order: 25,
+          locale: NS,
+          label: () => t("panel")
+        }, StudioIcon));
+      }
+      if (typeof ctx.plugin === "function") {
+        for (const turnPlugin of [registerReportTurnPlugin(), registerDashboardTurnPlugin()]) {
+          try {
+            ctx.plugin(turnPlugin);
+          } catch {
+          }
+        }
+      }
     }
   };
 

@@ -31,7 +31,7 @@ import { CHART_TYPES as REPORT_CHART_TYPES } from '../../shared/chart-types.js'
 
 const EMPTY_ADVISOR_TABLES = { loading: false, error: '', tables: [], tableCount: 0, truncated: false }
 
-export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab }) {
+export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, focusSuggestionsTick }) {
   const connections = data.connections
   const reports = data.reports
   const dashboards = data.dashboards
@@ -865,6 +865,7 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
       onAccept: acceptSuggestion,
       onDismiss: dismissSuggestion,
       onClear: clearSuggestions,
+      focusTick: focusSuggestionsTick,
     }),
     connections.length > 0 && reports.length > 0 ? h('div', { className: 'tsFilterBar', role: 'search' },
       h('input', {

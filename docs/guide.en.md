@@ -126,6 +126,25 @@ While editing a dashboard, choose the "Auto-refresh" interval: no polling (defau
 - When polling or manually refreshing existing results, a widget keeps its previous chart in place until the new result arrives; a loading placeholder appears only on first load, when no usable result exists, or when the query source (connection, SQL, field mapping) changes — so polling does not flash the whole block to "querying…" every time.
 - A failed refresh keeps the last successful data and shows a non-blocking error in the widget's upper-right corner; the next interval retries and clears the error on success. The manual **Refresh data** button is always available. Short intervals query the same data source more frequently — choose according to database load.
 
+## Dashboard template export, import and read-only sharing
+
+The top of the Dashboards tab provides **Export template** and **Import template** to deliver a dashboard as a **static, read-only template** — for example an electric-power cockpit template or a temperature/humidity monitor template. The whole deliverable is one sanitized JSON file (`*.dashboard-template.json`) that can be shared through chat, email or a repository without any external service.
+
+**Export**
+
+- **Export template** writes the current dashboard as `dsh-database-studio.dashboard-template` format, version 1 JSON: `readOnly: true`, `exportedAt`, `connections` (connection placeholders), `reports` (reports referenced by the dashboard) and `dashboard` (name, description, theme, accent, series palette, auto-refresh interval and widget layout).
+- Sanitizing rule: a connection keeps only `id` (a placeholder such as `connection-1`), `name`, `kind`, `database` and `superTable` — **no** connection address, username, password, token, `hasSecret` flag or local entity id. A report keeps only its read-only SQL and chart configuration (`chartType`, `xField`, `yFields`, gauge range/thresholds/unit, field mappings, bins and so on). The dashboard and widgets use template-local ids (`report-1`, `widget-1`) and keep 12-column grid coordinates, sizes, order and theme settings; `createdAt` / `updatedAt` are never exported. Connection placeholders are matching hints only, not usable connections.
+- Export backfills missing coordinates on legacy dashboards with the current layout rules; if a referenced report or connection is missing, export fails instead of writing an incomplete template.
+
+**Import (read-only preview → bind local connections → create copies)**
+
+- **Import template** accepts pasted JSON text or a `.dashboard-template.json` file. Click **Parse & preview** first: it shows the template dashboard name (editable), theme, report count, widget count, and each report's chart type, read-only SQL and connection placeholder.
+- Every connection placeholder must be bound to an **existing local connection of the same kind** (TDengine only to TDengine, InfluxDB 3 only to InfluxDB 3). The page preselects a suggestion by "kind + database + default super table → kind + database → kind + name → the only local same-kind connection", and every row can be changed. When no connection of that kind exists, the page tells the user to add one on the Connections tab.
+- Import runs in one transaction: each SQL statement is re-validated against the bound connection (still one read-only statement, checked by connection kind), together with chart types, ranges and layout, then independent reports and a dashboard are created. Any failure (write SQL, unknown chart type, a widget referencing a missing report, format/version mismatch) aborts everything and leaves no partial data.
+- Import **never creates or modifies connections or credentials**: even if a hand-edited template adds `url`, `username`, `password` or `token`, those fields are ignored; local connection settings, the credential store and existing reports/dashboards stay untouched. The imported dashboard is a normal editable dashboard that can be adjusted and exported again.
+- Format limits: at most 20 connection placeholders, 50 reports, 50 widgets and 1,000,000 characters for text input; a mismatched format identifier or version is rejected.
+- The template file is a static read-only snapshot: its SQL is not executed during preview, it contains no live data, and the sharer cannot use the template to change the recipient's connections or credentials.
+
 ## Data directory configuration
 
 The default data directory remains `$DSH_HOME/dsh-database-studio`, with the database file `store.sqlite` inside it. Set `dataDir` in the Database Studio plugin config to change the default location, for example:

@@ -126,6 +126,25 @@
 - 轮询或手动刷新已有结果时，组件会保留上一张图表直到新结果返回后原位替换；只有首次加载、没有可用结果，或查询来源（连接、SQL、字段映射）改变时才显示加载占位，避免每次轮询整块闪成「查询中…」。
 - 刷新失败时保留上次成功的数据，并在对应组件右上角显示非阻塞错误提示；下一个间隔继续重试，成功后自动清除。手动「刷新数据」按钮始终可用，选择较短间隔时也会对同一数据源产生更频繁的查询，请按数据库负载选择。
 
+## 看板模板导出、导入与只读分享
+
+看板页顶部提供「导出模板」与「导入模板」，用来把一张看板交付成**静态只读模板**，例如「电力驾驶舱模板」「温湿度监控模板」。整个交付物只有一个脱敏的 JSON 文件（`*.dashboard-template.json`），可直接通过聊天、邮件或版本库分享，不依赖插件外服务。
+
+**导出**
+
+- 「导出模板」导出当前看板为 `dsh-database-studio.dashboard-template` 格式、版本 1 的 JSON：`readOnly: true`、`exportedAt`、`connections`（连接占位符）、`reports`（被看板引用的报表）和 `dashboard`（名称、说明、主题、强调色、系列色板、自动刷新间隔、组件布局）。
+- 脱敏规则：连接只保留 `id`（占位符，如 `connection-1`）、`name`、`kind`、`database`、`superTable`，**不包含**连接地址、用户名、密码、Token、`hasSecret` 标志或本地实体 id；报表只保留只读 SQL 与图表配置（`chartType`、`xField`、`yFields`、量程/阈值/单位、字段映射、分箱等）；看板与组件使用模板内局部 id（`report-1`、`widget-1`），保留 12 列网格坐标、宽高、顺序和主题设置；`createdAt` / `updatedAt` 不导出。JSON 中的连接占位符只用于匹配和提示，不是可直接使用的连接。
+- 导出时会把旧看板缺失的坐标按当前布局规则补齐；看板引用的报表或连接不存在时导出会报错，不会生成不完整模板。
+
+**导入（只读预览 → 绑定本机连接 → 新建副本）**
+
+- 「导入模板」支持粘贴 JSON 文本或选择 `.dashboard-template.json` 文件，先点「解析并只读预览」：显示模板中的看板名称（可改）、主题、报表数量、组件数量，以及每张报表的图表类型、只读 SQL 和所属连接占位符。
+- 连接占位符必须逐个绑定到**本机已有的同类型连接**（TDengine 只能绑定 TDengine，InfluxDB 3 只能绑定 InfluxDB 3）；页面会按「类型 + 数据库 + 默认超级表 → 类型 + 数据库 → 类型 + 名称 → 本机唯一同类型连接」自动预选，可手动改选。没有对应类型的连接时会提示先到「连接」页添加。
+- 导入在单个事务中完成：先按绑定连接重新校验每条 SQL（仍必须是单条只读语句，并按连接类型校验）、图表类型、量程与布局，再新建独立报表与看板；任何一项失败（如写 SQL、未知图表类型、组件引用了不存在的报表、版本或格式不匹配）都会整体中止，不留下半截数据。
+- 导入**不会创建或修改连接与凭据**：模板中即使手工加入了 `url`、`username`、`password`、`token` 等字段也会被忽略；本机连接配置、凭据库内容和已有报表/看板都不受影响。导入后的看板是普通可编辑看板，可继续调整并再次导出。
+- 格式上限：最多 20 个连接占位符、50 张报表、50 个组件，文本模板不超过 1,000,000 字符；格式标识或版本不匹配会被拒绝。
+- 模板文件只是静态只读快照：在导入前不会执行模板里的 SQL，也不包含任何实时数据；分享方也无法通过模板修改接收方的连接或凭据。
+
 ## 数据目录配置
 
 默认数据目录保持为 `$DSH_HOME/dsh-database-studio`，数据库文件是该目录下的 `store.sqlite`。可以在数据库工作台的插件配置中设置 `dataDir` 改变默认位置，例如：
@@ -164,7 +183,7 @@
 
 客户端源码按职责放在 `src/client/`：`index.js` 通过 `host-adapter.js` 注册模块并隔离 DSH 客户端内部接口（模块加载器、`slots`、`locale`、`connection.rpc`、DOM 对话框、页面卸载与随机 id）；`app.js` 只声明插件与槽位，`page.js` 渲染主页面；`runtime.js` 持有 React 钩子，`api.js` 封装 RPC 调用，`constants.js`/`locales.js`/`utils.js`/`ui.js`/`style.js` 提供常量、文案、纯工具、基础组件与样式；各功能视图（`connections.js`、`reports.js`、`dashboard.js`、`dashboard-widget.js`、`thing-models.js`、`charts.js`）把纯规则抽到 `*-logic.js` / `chart-model.js`、把副作用钩子抽到 `use-*.js`，视图本身只负责状态与渲染。`scripts/build-client.mjs` 使用 esbuild 生成 DSH 实际加载的 `client.js`，修改客户端源码后执行 `npm run build`，不要直接手改生成文件。
 
-`shared/` 存放宿主端和浏览器端共同导入的纯领域规则：图表定义（`chart-types.js`）、看板网格（`dashboard-grid.js`）、主题/刷新策略（`dashboard-policy.js`）、引擎能力（`engines.js`）和 RPC 线协议名称（`rpc-actions.js`）；两端不再各写一份，`test/parity.test.mjs` 校验两边对同一份规则的引用。后端测试使用本地模拟的 TDengine REST、InfluxDB 3 HTTP 与物模型 OpenAPI 服务，运行：
+`shared/` 存放宿主端和浏览器端共同导入的纯领域规则：图表定义（`chart-types.js`）、看板网格（`dashboard-grid.js`）、主题/刷新策略（`dashboard-policy.js`）、看板模板格式与连接匹配（`dashboard-template.js`）、引擎能力（`engines.js`）和 RPC 线协议名称（`rpc-actions.js`）；两端不再各写一份，`test/parity.test.mjs` 校验两边对同一份规则的引用。后端测试使用本地模拟的 TDengine REST、InfluxDB 3 HTTP 与物模型 OpenAPI 服务，运行：
 
 ```sh
 npm test          # 先重建 client.js，再运行全部测试

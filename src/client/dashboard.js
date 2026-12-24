@@ -11,11 +11,19 @@ import { DASH_ROW_HEIGHT, DASH_GAP, DASHBOARD_PALETTE_IDS, DASHBOARD_COCKPIT_LAB
 import { React, h, useState, useEffect, useRef, useMemo, useCallback } from './runtime.js'
 import { T, cx, errorMessage } from './utils.js'
 import { callApi } from './api.js'
-import { confirmDialog, onBeforeUnload, sendPromptToCurrentSession } from './host-adapter.js'
+import { confirmDialog, downloadTextFile, onBeforeUnload, sendPromptToCurrentSession } from './host-adapter.js'
 import { Icon, GripIcon, Spinner, Banner, EmptyState, Field } from './ui.js'
 import { useLeaveGuard } from './use-leave-guard.js'
 import { chartTypeLabel } from './report-logic.js'
 import { cloneDashboard, dashboardAdvisorPrompt, dashboardRefreshLabel, newWidgetForReport } from './dashboard-logic.js'
+import { readDashboardTemplate, suggestConnectionMapping } from '../../shared/dashboard-template.js'
+import {
+  templateChartLabel,
+  templateErrorMessage,
+  templateFileName,
+  templateMappingReady,
+  templateThemeLabel,
+} from './dashboard-template-logic.js'
 import { DashboardWidgetCard } from './dashboard-widget.js'
 import { DashboardSuggestionsSection } from './dashboard-suggestions.js'
 import { DASHBOARD_ADVISOR_MAX_REPORTS } from '../../shared/dashboard-advisor.js'
@@ -62,7 +70,9 @@ export function CockpitHero({ name, description, connections, t }) {
   )
 }
 
-export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, setPageCockpit }) {
+export function DashboardsView({
+  data, onRefresh, t, setLeaveGuard, setActiveTab, setPageCockpit, focusDashboardSuggestionsTick,
+}) {
   const dashboards = data.dashboards
   const reports = data.reports
   const connections = data.connections
@@ -98,6 +108,14 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
   const [advisorSending, setAdvisorSending] = useState(false)
   const [advisorError, setAdvisorError] = useState('')
   const [suggestionBusy, setSuggestionBusy] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [templateOpen, setTemplateOpen] = useState(false)
+  const [templateText, setTemplateText] = useState('')
+  const [templateParsed, setTemplateParsed] = useState(null)
+  const [templateMapping, setTemplateMapping] = useState({})
+  const [templateName, setTemplateName] = useState('')
+  const [templateError, setTemplateError] = useState('')
+  const [templateImporting, setTemplateImporting] = useState(false)
   const canvasRef = useRef(null)
   const pointerDragRef = useRef(null)
   const refreshInFlightRef = useRef(false)
@@ -397,6 +415,111 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
       setAdvisorSending(false)
     }
   }
+  const openTemplateImport = () => {
+    setTemplateOpen(true)
+    setTemplateText('')
+    setTemplateParsed(null)
+    setTemplateMapping({})
+    setTemplateName('')
+    setTemplateError('')
+    setFlash('')
+    setError('')
+    setNewOpen(false)
+  }
+  const closeTemplateImport = () => {
+    if (templateImporting) return
+    setTemplateOpen(false)
+    setTemplateParsed(null)
+    setTemplateError('')
+  }
+  const previewTemplate = () => {
+    const result = readDashboardTemplate(templateText)
+    if (!result.ok) {
+      setTemplateParsed(null)
+      setTemplateError(templateErrorMessage(t, result.code))
+      return
+    }
+    setTemplateParsed(result.template)
+    setTemplateName(result.template.dashboard.name || '')
+    setTemplateMapping(suggestConnectionMapping(result.template.connections, connections))
+    setTemplateError('')
+  }
+  const onTemplateTextChange = (value) => {
+    setTemplateText(value)
+    setTemplateParsed(null)
+    setTemplateError('')
+  }
+  const readTemplateFile = async (event) => {
+    const input = event && event.target ? event.target : null
+    const file = input && input.files ? input.files[0] : null
+    if (!file) return
+    try {
+      const text = typeof file.text === 'function' ? await file.text() : ''
+      setTemplateText(text)
+      setTemplateParsed(null)
+      setTemplateError('')
+    } catch (err) {
+      setTemplateError(errorMessage(err))
+    } finally {
+      if (input) input.value = ''
+    }
+  }
+  const updateTemplateMapping = (placeholderId, connectionId) => {
+    setTemplateMapping((previous) => ({ ...previous, [placeholderId]: connectionId }))
+    setTemplateError('')
+  }
+  const importTemplate = async (event) => {
+    if (event && event.preventDefault) event.preventDefault()
+    if (!templateParsed || templateImporting) return
+    if (!templateMappingReady(templateParsed, templateMapping)) {
+      setTemplateError(T(t, 'dash.template.unmapped'))
+      return
+    }
+    setTemplateImporting(true)
+    setTemplateError('')
+    try {
+      const result = await callApi(RPC_ACTIONS.DASHBOARDS_IMPORT, {
+        template: templateParsed,
+        connectionMap: templateMapping,
+        dashboardName: templateName.trim() || undefined,
+      })
+      await onRefresh().catch(() => {})
+      if (result && result.dashboard && result.dashboard.id) setSelectedId(result.dashboard.id)
+      setTemplateOpen(false)
+      setTemplateParsed(null)
+      setTemplateText('')
+      setTemplateMapping({})
+      setTemplateName('')
+      setFlash(T(t, 'dash.template.importDone', {
+        name: result && result.dashboard ? result.dashboard.name : templateParsed.dashboard.name,
+        reports: result && Array.isArray(result.reports) ? result.reports.length : templateParsed.reports.length,
+      }))
+    } catch (err) {
+      setTemplateError(errorMessage(err))
+    } finally {
+      setTemplateImporting(false)
+    }
+  }
+  const exportTemplate = async () => {
+    if (!current || exporting) return
+    setExporting(true)
+    setError('')
+    setFlash('')
+    try {
+      const template = await callApi(RPC_ACTIONS.DASHBOARDS_EXPORT, { id: current.id })
+      const name = template && template.dashboard ? template.dashboard.name : current.name
+      const filename = templateFileName(name)
+      if (!downloadTextFile(filename, JSON.stringify(template, null, 2))) {
+        setError(T(t, 'dash.template.exportUnavailable'))
+        return
+      }
+      setFlash(T(t, 'dash.template.exported', { name, file: filename }))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setExporting(false)
+    }
+  }
   const updateDraft = (mutator) => {
     setDraft((previous) => {
       if (!previous) return previous
@@ -675,7 +798,114 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
       onAccept: acceptDashboardSuggestion,
       onDismiss: dismissDashboardSuggestion,
       onClear: clearDashboardSuggestions,
+      focusTick: focusDashboardSuggestionsTick,
     })
+    : null
+
+  const templatePlaceholders = templateParsed ? templateParsed.connections : []
+  const templateBar = templateOpen
+    ? h('form', { className: 'tsTemplateBar', onSubmit: importTemplate },
+      h('div', { className: 'tsTemplateHead' },
+        h('strong', null, T(t, 'dash.template.importTitle')),
+        h('span', { className: 'ts-help' }, T(t, 'dash.template.importDesc'))),
+      templateError
+        ? h(Banner, { variant: 'error', onClose: () => setTemplateError(''), closeLabel: T(t, 'common.close') }, templateError)
+        : null,
+      h('div', { className: 'tsTemplateInputArea' },
+        h('label', { className: 'ts-label', htmlFor: 'ts-template-json' }, T(t, 'dash.template.pasteLabel')),
+        h('textarea', {
+          id: 'ts-template-json', className: 'ts-input ts-textarea tsTemplateTextarea',
+          value: templateText, spellCheck: false, disabled: templateImporting,
+          placeholder: T(t, 'dash.template.pastePlaceholder'),
+          onChange: (event) => onTemplateTextChange(event.target.value),
+        }),
+      ),
+      h('div', { className: 'tsTemplateFileRow' },
+        h('label', { className: 'ts-btn', htmlFor: 'ts-template-file' },
+          h(Icon, { name: 'upload', size: 14 }), T(t, 'dash.template.chooseFile')),
+        h('input', {
+          id: 'ts-template-file', type: 'file', accept: '.json,application/json',
+          className: 'ts-srOnly', disabled: templateImporting, onChange: readTemplateFile,
+        }),
+        h('button', {
+          type: 'button', className: 'ts-btn',
+          disabled: templateImporting || templateText.trim() === '',
+          onClick: previewTemplate,
+        }, h(Icon, { name: 'eye', size: 14 }), T(t, 'dash.template.preview')),
+      ),
+      templateParsed
+        ? h('div', { className: 'tsTemplatePreview' },
+          h('div', { className: 'tsTemplatePreviewHead' },
+            h('strong', null, T(t, 'dash.template.previewTitle')),
+            h('span', { className: 'tsTemplateSummary' }, T(t, 'dash.template.summary', {
+              reports: templateParsed.reports.length,
+              widgets: templateParsed.dashboard.widgets.length,
+              theme: templateThemeLabel(t, templateParsed.dashboard.theme),
+            }))),
+          h(Field, { label: T(t, 'dash.template.dashboardName'), htmlFor: 'ts-template-name' },
+            h('input', {
+              id: 'ts-template-name', className: 'ts-input', type: 'text',
+              value: templateName, maxLength: 100, disabled: templateImporting,
+              onChange: (event) => { setTemplateName(event.target.value); setTemplateError('') },
+            })),
+          h('div', { className: 'tsTemplateSection' },
+            h('h4', { className: 'tsTemplateSectionTitle' }, T(t, 'dash.template.connectionsTitle')),
+            h('p', { className: 'ts-help' }, T(t, 'dash.template.connectionsHelp')),
+            templatePlaceholders.length === 0
+              ? h('p', { className: 'ts-help' }, T(t, 'dash.template.noConnections'))
+              : h('div', { className: 'tsTemplateConnList' }, templatePlaceholders.map((placeholder) => {
+                const candidates = connections.filter((connection) => connection.kind === placeholder.kind)
+                const selected = templateMapping[placeholder.id] || ''
+                const meta = [placeholder.kind, placeholder.database, placeholder.superTable].filter(Boolean).join(' · ')
+                return h('div', { key: placeholder.id, className: 'tsTemplateConnRow' },
+                  h('div', { className: 'tsTemplateConnInfo' },
+                    h('strong', null, placeholder.name || placeholder.id),
+                    h('span', { className: 'tsTemplateConnMeta' }, meta)),
+                  candidates.length === 0
+                    ? h('span', { className: 'ts-help tsDangerText' },
+                      T(t, 'dash.template.noConnectionKind', { kind: placeholder.kind }))
+                    : h('select', {
+                      className: 'ts-input ts-select tsTemplateConnSelect',
+                      value: selected, disabled: templateImporting,
+                      'aria-label': T(t, 'dash.template.selectConnectionAria', { name: placeholder.name || placeholder.id }),
+                      onChange: (event) => updateTemplateMapping(placeholder.id, event.target.value),
+                    },
+                    h('option', { value: '' }, T(t, 'dash.template.selectConnection')),
+                    candidates.map((connection) => h('option', { key: connection.id, value: connection.id },
+                      `${connection.name} · ${connection.database}${connection.superTable ? ` · ${connection.superTable}` : ''}`))),
+                )
+              })),
+          ),
+          h('div', { className: 'tsTemplateSection' },
+            h('h4', { className: 'tsTemplateSectionTitle' }, T(t, 'dash.template.reportsTitle')),
+            templateParsed.reports.length === 0
+              ? h('p', { className: 'ts-help' }, T(t, 'dash.template.noReports'))
+              : h('div', { className: 'tsTemplateReportList' }, templateParsed.reports.map((report) => {
+                const placeholder = templatePlaceholders.find((item) => item.id === report.connectionId)
+                return h('article', { key: report.id, className: 'tsTemplateReport' },
+                  h('div', { className: 'tsTemplateReportHead' },
+                    h('strong', null, report.name || T(t, 'dash.template.untitledReport')),
+                    h('span', { className: 'tsTemplateReportMeta' }, templateChartLabel(t, report.chartType)),
+                    placeholder
+                      ? h('span', { className: 'tsTemplateReportMeta' }, placeholder.name || placeholder.id)
+                      : null),
+                  h('pre', { className: 'tsTemplateSql' }, report.sql || ''))
+              })),
+          ),
+          h('p', { className: 'ts-help' }, T(t, 'dash.template.readOnlyNote')),
+        )
+        : null,
+      h('div', { className: 'tsAdvisorActions' },
+        h('button', { type: 'button', className: 'ts-btn', onClick: closeTemplateImport, disabled: templateImporting },
+          T(t, 'cancel')),
+        h('button', {
+          type: 'submit', className: 'ts-btn ts-btnPrimary',
+          disabled: templateImporting || !templateParsed || !templateMappingReady(templateParsed, templateMapping),
+        },
+        templateImporting ? h(Spinner) : h(Icon, { name: 'check', size: 14 }),
+        T(t, templateImporting ? 'dash.template.importing' : 'dash.template.importAction')),
+      ),
+    )
     : null
 
   const header = h('div', { className: 'tsSectionHead' },
@@ -685,6 +915,18 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
     ),
     !editing && !newOpen
       ? h('div', { className: 'tsHeadActions' },
+        h('button', {
+          type: 'button', className: 'ts-btn', onClick: openTemplateImport,
+          disabled: templateImporting, 'aria-expanded': templateOpen,
+          title: T(t, 'dash.template.importHint'),
+        }, h(Icon, { name: 'upload', size: 14 }), T(t, 'dash.template.import')),
+        current
+          ? h('button', {
+            type: 'button', className: 'ts-btn', onClick: exportTemplate,
+            disabled: exporting || saving, title: T(t, 'dash.template.exportHint'),
+          }, exporting ? h(Spinner) : h(Icon, { name: 'download', size: 14 }),
+          T(t, exporting ? 'dash.template.exporting' : 'dash.template.export'))
+          : null,
         h('button', {
           type: 'button', className: 'ts-btn', onClick: openAdvisor,
           disabled: reports.length === 0 || advisorSending,
@@ -704,6 +946,7 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
       flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
       error ? h(Banner, { variant: 'error', onClose: () => setError(''), closeLabel: T(t, 'common.close') }, error) : null,
       advisorForm,
+      templateBar,
       newForm,
       suggestionsSection,
       newOpen ? null : h(EmptyState, {
@@ -722,6 +965,7 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
       flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
       error ? h(Banner, { variant: 'error', onClose: () => setError(''), closeLabel: T(t, 'common.close') }, error) : null,
       advisorForm,
+      templateBar,
       newForm,
       suggestionsSection)
   }
@@ -1004,6 +1248,7 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
     flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
     error ? h(Banner, { variant: 'error', onClose: () => setError(''), closeLabel: T(t, 'common.close') }, error) : null,
     advisorForm,
+    templateBar,
     newForm,
     suggestionsSection,
     toolbar,

@@ -6,8 +6,9 @@
  * dashboard or dismisses it.
  */
 
-import { h } from './runtime.js'
-import { T } from './utils.js'
+import { h, useState, useEffect, useRef } from './runtime.js'
+import { T, cx } from './utils.js'
+import { requestFrame } from './host-adapter.js'
 import { Icon } from './ui.js'
 import { WidgetData } from './dashboard-widget.js'
 import { dashboardRefreshLabel } from './dashboard-logic.js'
@@ -62,9 +63,10 @@ function DashboardSuggestionCard({ suggestion, reportById, t, busy, onAccept, on
             h('h3', { className: 'tsCardTitle tsReportTitle', title: suggestion.name }, suggestion.name),
             h('span', { className: 'tsBadge tsReportBadge' }, suggestionThemeLabel(t, theme)),
           ),
-          description
-            ? h('p', { className: 'tsReportDesc', title: description }, description)
-            : null,
+          h('p', {
+            className: cx('tsReportDesc', !description && 'tsReportDescEmpty'),
+            title: description || undefined,
+          }, description || T(t, 'reports.noDescription')),
         ),
       ),
       h('div', { className: 'tsCardActions tsReportActions' },
@@ -97,9 +99,64 @@ function DashboardSuggestionCard({ suggestion, reportById, t, busy, onAccept, on
   )
 }
 
-export function DashboardSuggestionsSection({ suggestions, reportById, t, busy, onAccept, onDismiss, onClear }) {
+export function DashboardSuggestionsSection({
+  suggestions, reportById, t, busy, onAccept, onDismiss, onClear, focusTick = 0,
+}) {
   if (!Array.isArray(suggestions) || suggestions.length === 0) return null
-  return h('section', { className: 'tsSuggestionSection', 'aria-label': T(t, 'dash.suggestions.title') },
+  return h(DashboardSuggestionsContent, {
+    suggestions,
+    reportById,
+    t,
+    busy,
+    onAccept,
+    onDismiss,
+    onClear,
+    focusTick,
+  })
+}
+
+function DashboardSuggestionsContent({
+  suggestions, reportById, t, busy, onAccept, onDismiss, onClear, focusTick,
+}) {
+  const sectionRef = useRef(null)
+  const [highlighted, setHighlighted] = useState(false)
+  useEffect(() => {
+    if (!focusTick) return undefined
+    let cancelled = false
+    let highlightTimer
+    requestFrame(() => {
+      if (cancelled) return
+      const element = sectionRef.current
+      if (!element) return
+      if (typeof element.scrollIntoView === 'function') {
+        try {
+          element.scrollIntoView({ block: 'start', behavior: 'smooth' })
+        } catch {
+          element.scrollIntoView()
+        }
+      }
+      if (typeof element.focus === 'function') {
+        try {
+          element.focus({ preventScroll: true })
+        } catch {
+          element.focus()
+        }
+      }
+      setHighlighted(true)
+      highlightTimer = setTimeout(() => { if (!cancelled) setHighlighted(false) }, 1800)
+    })
+    return () => {
+      cancelled = true
+      if (highlightTimer) clearTimeout(highlightTimer)
+    }
+  }, [focusTick])
+  return h('section', {
+    id: 'ts-dashboard-suggestions',
+    ref: sectionRef,
+    tabIndex: -1,
+    className: cx('tsSuggestionSection', highlighted && 'tsSuggestionSectionFocus'),
+    'aria-label': T(t, 'dash.suggestions.title'),
+  },
     h('div', { className: 'tsSuggestionHead' },
       h('div', { className: 'tsSuggestionHeading' },
         h('h3', { className: 'tsSuggestionTitle' },
