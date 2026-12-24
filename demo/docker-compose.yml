@@ -1,0 +1,25 @@
+# Local demo databases for dsh-database-studio.
+#
+# Default (InfluxDB 3 only):
+#   docker compose -f demo/docker-compose.yml up -d
+# With TDengine 3.x as well:
+#   docker compose -f demo/docker-compose.yml --profile tdengine up -d
+#
+# Both services bind to 127.0.0.1 only and keep data in memory so every run
+# starts from the same seeded dataset. Do not expose them to a network.
+services:
+  influxdb3:
+    image: influxdb:3-core
+    command: influxdb3 serve --node-id demo --object-store memory --without-auth
+    ports:
+      - "127.0.0.1:8181:8181"
+
+  tdengine:
+    image: tdengine/tdengine:3.3.3.0
+    profiles: ["tdengine"]
+    hostname: tdengine-demo
+    environment:
+      TAOS_FQDN: tdengine-demo
+      TAOS_ROOT_PASSWORD: taosdata
+    ports:
+      - "127.0.0.1:6041:6041"

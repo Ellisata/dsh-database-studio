@@ -21,7 +21,9 @@
     "tdengine",
     "influxdb",
     "dashboard",
-    "bi"
+    "bi",
+    "time-series",
+    "iot"
   ],
   "type": "module",
   "exports": {
@@ -47,6 +49,7 @@
     "locale/*.json",
     "icon.svg",
     "docs",
+    "demo",
     "README.md",
     "README.en.md",
     "CHANGELOG.md",
@@ -57,7 +60,12 @@
     "build": "node scripts/build-client.mjs",
     "lint": "eslint src/client",
     "pretest": "npm run build",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "demo:up": "docker compose -f demo/docker-compose.yml up -d",
+    "demo:up:all": "docker compose -f demo/docker-compose.yml --profile tdengine up -d",
+    "demo:seed": "node demo/seed.mjs",
+    "demo:thing-model": "node demo/thing-model-server.mjs",
+    "demo:down": "docker compose -f demo/docker-compose.yml --profile tdengine down -v"
   },
   "engines": {
     "dsh": "^0.3.0-rc.4",

@@ -7,7 +7,32 @@
 
 简体中文 | [English](README.en.md)
 
-为 DeepSeek Harness 增加一个数据库工作区：连接 TDengine 3.x / InfluxDB 3，让 AI 使用只读 SQL 工具查数并保存报表，再通过拖拽把报表组成看板。
+为 DeepSeek Harness 增加一个**时序数据库工作台**：连接 TDengine 3.x / InfluxDB 3，让 AI 使用只读 SQL 工具查数并保存报表，再通过拖拽把报表组成看板。
+
+## 和 dsh-db-studio 的区别
+
+`dsh-db-studio` 与本插件面向不同的数据库和任务，不是替代关系，也不是它的分支，可以同时安装：
+
+| | dsh-db-studio | dsh-database-studio（本插件） |
+| --- | --- | --- |
+| 数据源 | SQLite / PostgreSQL / MySQL | **TDengine 3.x / InfluxDB 3（时序、物联）** |
+| 操作方式 | 可写：建表、改数据 | **只读 SQL**（词法预检拦截写语句与 `SELECT INTO`） |
+| AI 能力 | 查改数据的工具 | **11 个只读工具 + 2 个内置顾问技能**（报表 / 看板推荐，先进入「待确认」再保存） |
+| 可视化 | 无 | **19 种手写 SVG 图表、12 列拖拽看板、驾驶舱主题** |
+| 领域能力 | 通用 | **物模型 OpenAPI 同步 + 编码字典**（代码列显示中文名） |
+| 适合 | 在对话里管理业务库数据 | 在对话里做时序数据分析与看板搭建 |
+
+## 30 秒试一下
+
+仓库自带可复现的演示数据集（固定种子、不联网，4 台智能电表 × 7 天 = 8064 行读数 + 9 条告警）：
+
+```bash
+git clone https://github.com/Ellisata/dsh-database-studio && cd dsh-database-studio
+docker compose -f demo/docker-compose.yml up -d    # InfluxDB 3 Core；加 --profile tdengine 可同时起 TDengine 3.x
+node demo/seed.mjs                                 # 写入数据、校验行数并打印连接参数
+```
+
+在 DSH 中打开 **数据库工作台 → 连接 → 添加连接**，照终端打印的参数填写并「测试连接」，然后在 **报表** 页点「AI 推荐报表」、在 **看板** 页点「AI 推荐看板」。完整步骤、TDengine 参数、示例提示词和物模型演示接口见 [demo/README.md](demo/README.md)。
 
 ![深蓝物联驾驶舱的星云极光风格预览](docs/cockpit-preview.png)
 
@@ -30,6 +55,13 @@
 
 在 DSH 中打开 **Plugins > Add plugin**，输入 GitHub 仓库地址 `https://github.com/Ellisata/dsh-database-studio`（或 `Ellisata/dsh-database-studio`、`github:Ellisata/dsh-database-studio`），插件管理器会自动从 GitHub 拉取并安装。
 
+也可以用命令行安装（`--profile` 换成你的 profile 名，如 `desktop` 或 `web`）：
+
+```bash
+dsh plugin --profile desktop add github:Ellisata/dsh-database-studio
+dsh plugin --profile desktop add dsh-database-studio   # 从 npm 安装
+```
+
 **方式二：下载 Release 包（无需 Node.js，可离线安装）**
 
 1. 从 [Releases](https://github.com/Ellisata/dsh-database-studio/releases/latest) 下载 `dsh-database-studio-<版本>.zip` 或 `dsh-database-studio-<版本>-offline.tar.gz`（两者内容相同，均已内置运行依赖，可离线安装）。
@@ -46,6 +78,7 @@
 
 | 插件版本 | 要求的 DSH 版本 | Node.js | 说明 |
 |---|---|---|---|
+| `0.1.1` | `^0.3.0-rc.4` | `>=22.13` | 新增 AI 推荐报表 / 推荐看板技能与工具 |
 | `0.1.0` | `^0.3.0-rc.4` | `>=22.13` | 首个公开版本 |
 
 `^0.3.0-rc.4` 表示支持 DSH `0.3.0-rc.4` 及以上、低于 `0.4.0` 的版本（含 `0.3.x`）。

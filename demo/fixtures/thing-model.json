@@ -1,0 +1,32 @@
+{
+  "models": [
+    {
+      "thingModelCode": "SMART_METER_1P",
+      "thingModelName": "单相智能电表",
+      "properties": [
+        { "propertyCode": "VOLTAGE", "propertyName": "电压", "unit": "V", "dataType": "double", "accessMode": "只读", "description": "A相电压" },
+        { "propertyCode": "CURRENT", "propertyName": "电流", "unit": "A", "dataType": "double", "accessMode": "只读", "description": "A相电流" },
+        { "propertyCode": "POWER", "propertyName": "有功功率", "unit": "kW", "dataType": "double", "accessMode": "只读", "description": "总有功功率" },
+        { "propertyCode": "TEMPERATURE", "propertyName": "温度", "unit": "℃", "dataType": "double", "accessMode": "只读", "description": "箱体温度" },
+        { "propertyCode": "VOLTAGE_HIGH", "propertyName": "电压过高", "unit": "V", "dataType": "alarm", "accessMode": "只读", "description": "电压越限告警" },
+        { "propertyCode": "CURRENT_HIGH", "propertyName": "电流过载", "unit": "A", "dataType": "alarm", "accessMode": "只读", "description": "电流过载告警" },
+        { "propertyCode": "TEMPERATURE_HIGH", "propertyName": "温度过高", "unit": "℃", "dataType": "alarm", "accessMode": "只读", "description": "温度越限告警" },
+        { "propertyCode": "COMM_OFFLINE", "propertyName": "通信中断", "unit": "", "dataType": "alarm", "accessMode": "只读", "description": "采集器离线告警" }
+      ]
+    },
+    {
+      "thingModelCode": "SMART_METER_3P",
+      "thingModelName": "三相智能电表",
+      "properties": [
+        { "propertyCode": "VOLTAGE", "propertyName": "电压", "unit": "V", "dataType": "double", "accessMode": "只读", "description": "线电压" },
+        { "propertyCode": "CURRENT", "propertyName": "电流", "unit": "A", "dataType": "double", "accessMode": "只读", "description": "平均相电流" },
+        { "propertyCode": "POWER", "propertyName": "有功功率", "unit": "kW", "dataType": "double", "accessMode": "只读", "description": "总有功功率" },
+        { "propertyCode": "TEMPERATURE", "propertyName": "温度", "unit": "℃", "dataType": "double", "accessMode": "只读", "description": "箱体温度" },
+        { "propertyCode": "VOLTAGE_HIGH", "propertyName": "电压过高", "unit": "V", "dataType": "alarm", "accessMode": "只读", "description": "电压越限告警" },
+        { "propertyCode": "CURRENT_HIGH", "propertyName": "电流过载", "unit": "A", "dataType": "alarm", "accessMode": "只读", "description": "电流过载告警" },
+        { "propertyCode": "TEMPERATURE_HIGH", "propertyName": "温度过高", "unit": "℃", "dataType": "alarm", "accessMode": "只读", "description": "温度越限告警" },
+        { "propertyCode": "COMM_OFFLINE", "propertyName": "通信中断", "unit": "", "dataType": "alarm", "accessMode": "只读", "description": "采集器离线告警" }
+      ]
+    }
+  ]
+}

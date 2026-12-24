@@ -7,7 +7,32 @@
 
 English | [简体中文](README.md)
 
-Adds a database workspace to DeepSeek Harness: connect TDengine 3.x / InfluxDB 3, let the AI query data with read-only SQL tools and save reports, then compose reports into dashboards by dragging.
+Adds a **time-series database workspace** to DeepSeek Harness: connect TDengine 3.x / InfluxDB 3, let the AI query data with read-only SQL tools and save reports, then compose reports into dashboards by dragging.
+
+## How it differs from dsh-db-studio
+
+`dsh-db-studio` and this plugin target different databases and tasks; this plugin is neither a replacement nor a fork, and both can be installed side by side:
+
+| | dsh-db-studio | dsh-database-studio (this plugin) |
+| --- | --- | --- |
+| Data sources | SQLite / PostgreSQL / MySQL | **TDengine 3.x / InfluxDB 3 (time series, IoT)** |
+| Operations | Writable: create tables, edit data | **Read-only SQL** (lexical guard blocks writes and `SELECT INTO`) |
+| AI capabilities | Query/edit tools | **11 read-only tools + 2 built-in advisor skills** (report / dashboard suggestions, saved only after confirmation) |
+| Visualization | None | **19 hand-written SVG chart types, 12-column drag-and-drop dashboards, cockpit themes** |
+| Domain features | General purpose | **Thing-model OpenAPI sync + code dictionaries** (code columns render as Chinese names) |
+| Best for | Managing business data in conversation | Time-series analysis and dashboard building in conversation |
+
+## Try it in 30 seconds
+
+The repo ships a reproducible demo dataset (fixed seed, no network: 4 smart meters × 7 days = 8064 readings + 9 alarms):
+
+```bash
+git clone https://github.com/Ellisata/dsh-database-studio && cd dsh-database-studio
+docker compose -f demo/docker-compose.yml up -d    # InfluxDB 3 Core; add --profile tdengine to also start TDengine 3.x
+node demo/seed.mjs                                 # writes data, verifies row counts and prints connection values
+```
+
+In DSH open **Database Studio → Connections → Add connection**, paste the printed values and click **Test connection**, then use **AI report suggestions** on the Reports page and **AI dashboard suggestions** on the Dashboards page. Full steps, TDengine values, sample prompts and the thing-model demo endpoint are in [demo/README.en.md](demo/README.en.md).
 
 ![Midnight aurora cockpit style preview](docs/cockpit-preview.png)
 
@@ -30,6 +55,13 @@ Requires DSH `^0.3.0-rc.4` and Node.js `>=22.13` (see `engines` in `package.json
 
 In DSH open **Plugins > Add plugin** and enter the GitHub repository address `https://github.com/Ellisata/dsh-database-studio` (or `Ellisata/dsh-database-studio`, `github:Ellisata/dsh-database-studio`); the plugin manager pulls and installs it from GitHub automatically.
 
+You can also install from the command line (replace `--profile` with your profile name, e.g. `desktop` or `web`):
+
+```bash
+dsh plugin --profile desktop add github:Ellisata/dsh-database-studio
+dsh plugin --profile desktop add dsh-database-studio   # from npm
+```
+
 **Option 2: Download the release zip (no Node.js needed, installs offline)**
 
 1. Download `dsh-database-studio-<version>.zip` or `dsh-database-studio-<version>-offline.tar.gz` from [Releases](https://github.com/Ellisata/dsh-database-studio/releases/latest) (same contents; runtime dependencies are bundled, so both install offline).
@@ -46,6 +78,7 @@ The plugin declares its supported DSH version range via `engines.dsh` in `packag
 
 | Plugin version | Required DSH version | Node.js | Notes |
 |---|---|---|---|
+| `0.1.1` | `^0.3.0-rc.4` | `>=22.13` | Adds the AI report / dashboard advisor skills and tools |
 | `0.1.0` | `^0.3.0-rc.4` | `>=22.13` | First public release |
 
 `^0.3.0-rc.4` means DSH `0.3.0-rc.4` or newer and below `0.4.0` (including `0.3.x`).

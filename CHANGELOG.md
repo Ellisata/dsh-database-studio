@@ -6,6 +6,18 @@ All notable changes to dsh-database-studio are documented here, following
 [Semantic Versioning](https://semver.org/). Chinese entries come first under
 each release, followed by English entries.
 
+## [Unreleased]
+
+### 新增
+
+- **可复现演示环境**：新增 `demo/` 目录，包含 InfluxDB 3 Core / TDengine 3.x 的 Docker Compose、固定种子的智能电表演示数据脚本 `demo/seed.mjs`（4 台电表 × 7 天 = 8064 行读数 + 9 条告警，写入后校验行数并打印连接参数）、物模型演示接口 `demo/thing-model-server.mjs` 与演示说明；新增 `test/demo-seed.test.mjs` 确定性测试和 CI `demo-smoke` 作业。
+- **README 首屏定位**：中英文 README 首屏新增与 `dsh-db-studio` 的对比表、「30 秒试一下」演示步骤和命令行安装方式。
+
+### Added
+
+- **Reproducible demo environment**: new `demo/` directory with a Docker Compose file for InfluxDB 3 Core / TDengine 3.x, the fixed-seed smart-meter dataset script `demo/seed.mjs` (4 meters × 7 days = 8064 readings + 9 alarms; verifies row counts and prints connection values), the mock thing-model endpoint `demo/thing-model-server.mjs` and demo docs; plus the deterministic `test/demo-seed.test.mjs` test and a CI `demo-smoke` job.
+- **README first-screen positioning**: both READMEs now open with a comparison against `dsh-db-studio`, a "Try it in 30 seconds" demo walkthrough, and command-line install commands.
+
 ## [0.1.1] - 2026-12-22
 
 ### 新增
