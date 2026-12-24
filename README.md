@@ -9,12 +9,14 @@
 
 为 DeepSeek Harness 增加一个数据库工作区：连接 TDengine 3.x / InfluxDB 3，让 AI 使用只读 SQL 工具查数并保存报表，再通过拖拽把报表组成看板。
 
-![深蓝物联驾驶舱的星云极光风格预览](docs/cockpit-preview.webp)
+![深蓝物联驾驶舱的星云极光风格预览](docs/cockpit-preview.png)
 
 ## 功能
 
 - **数据连接**：配置并测试 TDengine 3.x / InfluxDB 3 连接；支持复制连接（凭据在宿主端复制，不回传页面）；非本机 `http://` 地址提示明文风险。
-- **AI 工具**：`db_list_connections`、`db_describe`、`db_query`（只读 SQL）、`db_list_reports`、`db_get_report` 与 `db_save_report`，与页面表单共用同一套宿主校验与存储。
+- **AI 工具**：`db_list_connections`、`db_describe`、`db_query`（只读 SQL）、`db_list_reports`、`db_get_report`、`db_propose_report`、`db_save_report`、`db_list_dashboards`、`db_get_dashboard`、`db_propose_dashboard` 与 `db_save_dashboard`，与页面表单共用同一套宿主校验与存储。
+- **报表推荐技能**：内置 `db-report-advisor` 技能（可通过 `/db-report-advisor` 显式调用），根据用户选定的连接或表先做轻量画像，再按图表选择规则给出带证据理由的报表建议，SQL 经 `db_query` 实际验证后提交到报表页的「AI 推荐（待确认）」区展示真实图表，用户确认后才保存。报表页提供「AI 推荐报表」按钮：选择目标连接并可选填补充说明后，新建一个 AI 对话（或复用工作区的空白对话）发送 `/db-report-advisor` 提示，避免污染已有对话；无法新建对话时回退到当前或最近会话，宿主未提供会话服务时提示改为手动输入。
+- **看板推荐技能**：内置 `db-dashboard-advisor` 技能（可通过 `/db-dashboard-advisor` 显式调用），只编排已保存报表，按 12 列网格、图表尺寸、主题和刷新间隔规则给出看板方案，提交到看板页的「AI 推荐看板（待确认）」区展示真实预览，用户确认后才保存。看板页提供「AI 推荐看板」按钮：可多选最多 12 张报表限定范围并填写补充说明，新建 AI 对话发送 `/db-dashboard-advisor` 提示。
 - **报表与图表**：写只读 SQL、运行真实查询预览并保存为报表；报表页和看板报表抽屉支持按名称/说明/SQL 关键词、连接和图表类型检索，并按最近更新或名称排序；支持 19 种图表类型，全部手写 SVG，无额外图表库。
 - **拖拽看板**：12 列网格拖入、移动、交换与缩放；经典浅色、四套浅色预置、五套驾驶舱极光风格与高级自定义配色；按看板设置自动刷新间隔。
 - **物模型与编码字典**：配置物模型 OpenAPI 来源，通过字段映射或 JSONata 转换为固定结构，同步为按数据连接隔离的编码字典；查询结果中的 `thing_model_code`、`property_code` 显示为中文名。
@@ -30,7 +32,7 @@
 
 **方式二：下载 Release 包（无需 Node.js，可离线安装）**
 
-1. 从 [Releases](https://github.com/Ellisata/dsh-database-studio/releases/latest) 下载 `dsh-database-studio-<版本>.zip`（已内置运行依赖，可离线安装）。
+1. 从 [Releases](https://github.com/Ellisata/dsh-database-studio/releases/latest) 下载 `dsh-database-studio-<版本>.zip` 或 `dsh-database-studio-<版本>-offline.tar.gz`（两者内容相同，均已内置运行依赖，可离线安装）。
 2. 解压到任意目录，得到 `dsh-database-studio-<版本>/` 文件夹。
 3. 在 DSH 中打开 **Plugins > Add plugin**，选择该文件夹（或通过 `plugin_manager` 的 `install_bundle` 安装为本地插件 bundle）。插件对该 profile 下所有会话生效。
 
@@ -57,6 +59,8 @@
 3. **看板**：新建看板并进入编辑模式，把报表从左侧抽屉拖到画布网格；可拖拽移动、交换位置、调整大小，并选择风格与自动刷新间隔，点「完成并保存」。
 4. **物模型**：配置物模型 OpenAPI 来源，测试并同步到某个数据连接的编码字典。
 5. 直接和 AI 智能体对话，例如：「用数据库工作台看一下配置好的电表数据，按小时统计昨天的平均电压并给我趋势」。AI 会自动调用 `db_list_connections` → `db_describe` → `db_query`；需要保存为可拖拽的图表时，可以调用 `db_save_report`。
+6. 让 AI 推荐报表：在 **报表** 页点击「AI 推荐报表」，选择目标数据连接（InfluxDB 3 连接还可按需多选库中的表来限定范围，最多 8 张；不选则由 AI 自行挑选），可选填补充说明，点「发送到 AI 对话」；插件会新建一个 AI 对话并发送带 `/db-report-advisor` 的提示，AI 会查看表结构与数据分布，给出图表类型、SQL 和「为什么适合」的理由，并把候选提交到报表页的「AI 推荐（待确认）」区域——在那里能看到每条推荐的真实图表预览，点「保存为报表」后才写入正式报表。也可以直接在对话中输入 `/db-report-advisor` 并说明要看的连接或表。
+7. 让 AI 推荐看板：在 **看板** 页点击「AI 推荐看板」，可按需多选最多 12 张已保存报表（不选则由 AI 自行挑选）并填写补充说明，点「发送到 AI 对话」；插件会新建 AI 对话并发送带 `/db-dashboard-advisor` 的提示，AI 会给出看板名称、主题、刷新间隔、组件清单与布局理由，并把候选提交到看板页的「AI 推荐看板（待确认）」区域——在那里能看到每个组件的真实预览，点「保存为看板」后才写入正式看板。也可以直接在对话中输入 `/db-dashboard-advisor`。
 
 各图表配置项、物模型分页参数与示例、看板布局/配色/自动刷新规则见 [docs/guide.md](docs/guide.md)。
 
@@ -77,8 +81,18 @@
 - `db_list_reports`：按关键词（名称、说明、SQL、图表类型、连接名/库名）、连接和图表类型检索已保存的报表，返回元数据与最近更新时间，不返回 SQL 正文。
 - `db_get_report`：按报表 id 读取完整配置与只读 SQL，便于复用或修改已有报表。
 - `db_save_report`：把已确认的查询保存为报表，供用户随后拖进看板；支持全部 19 种图表类型。
+- `db_propose_report`：把已验证的推荐报表提交到「报表」页的「AI 推荐（待确认）」区域（参数与 `db_save_report` 的图表配置一致，`description` 写推荐原因），用户在报表页直接看到真实图表预览并确认保存；只写入待确认推荐，不保存正式报表。
+- `db_list_dashboards`：列出已保存看板的 id、名称、说明、主题、刷新间隔、组件数量、引用的报表 id / 名称和涉及连接。
+- `db_get_dashboard`：按看板 id 读取完整布局（组件坐标与尺寸）和报表名称映射。
+- `db_propose_dashboard`：把看板方案（名称、主题、刷新间隔、`widgets` 引用已保存报表 id）提交到「看板」页的「AI 推荐看板（待确认）」区域，页面直接显示真实预览；只写入待确认推荐，不保存正式看板。
+- `db_save_dashboard`：仅在用户明确确认后把看板方案保存为正式看板。
 
 AI 工具和页面表单调用同一套宿主校验与存储逻辑。工具结果不包含凭据明文；只有宿主服务内部使用凭据访问已配置的数据源。
+
+## 给 AI 的技能
+
+- `db-report-advisor`：根据用户选定的数据连接或表推荐报表。技能内容随插件内置注册到宿主 skills 服务（不进入 `inject`，宿主缺少 skills 服务时插件仍可正常启用），模型可自动加载，用户也可用 `/db-report-advisor` 显式调用。它编排上面的工具：先用 `db_describe` 看字段、用少量聚合查询做画像、用 `db_list_reports` 排除已有报表，再按内置的图表选择规则给出候选，每条 SQL 必须经 `db_query` 实际验证后才推荐，并用 `db_propose_report` 提交到「报表」页的「AI 推荐（待确认）」区（最多 8 条），用户在页面里看到真实图表预览后确认保存，再引用字段类型、维度基数、时间跨度或物模型中文名说明「为什么适合」。未经用户明确确认不会调用 `db_save_report`。
+- `db-dashboard-advisor`：根据已保存报表推荐看板方案。只编排已保存报表（不生成 SQL、不编造 `reportId`），先用 `db_list_reports` / `db_get_report` 盘点报表，用 `db_list_dashboards` / `db_get_dashboard` 避免与现有看板重复；再按 12 列网格与图表类型尺寸表、主题和刷新间隔规则编排组件，每条候选调用 `db_propose_dashboard` 提交到「看板」页的「AI 推荐看板（待确认）」区（一次最多 3 个候选、每个最多 12 个组件），并用报表名称、图表类型、连接和布局取舍说明理由。未经用户明确确认不会调用 `db_save_dashboard`。
 
 ## 数据目录配置
 

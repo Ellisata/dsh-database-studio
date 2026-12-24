@@ -6,6 +6,24 @@ All notable changes to dsh-database-studio are documented here, following
 [Semantic Versioning](https://semver.org/). Chinese entries come first under
 each release, followed by English entries.
 
+## [0.1.1] - 2026-12-22
+
+### 新增
+
+- **报表推荐技能**：新增内置运行时技能 `db-report-advisor`，支持 `/db-report-advisor` 显式调用；按表结构与轻量画像选择图表类型，所有候选 SQL 须经 `db_query` 验证，并引用实际证据说明「为什么适合」，用户确认后才保存报表。技能经宿主 skills 服务可选注册，宿主缺少 skills 服务时插件仍正常启用。
+- **报表页 AI 推荐按钮**：报表页新增「AI 推荐报表」按钮，选择目标数据连接（可选补充说明）后新建一个 AI 对话（优先通过 `uiWorkspace.connectWorkspace` 复用目标工作区的空白会话或创建新会话）并发送带 `/db-report-advisor` 的提示，避免污染已有对话；发送通过 `sessions.using` 保留会话后调用 Session 接口的 `prompt`（与聊天输入框同一路径），成功后用 `uiWorkspace.openSession` 切换到该对话；同时兼容旧版宿主的 `connection.api.sessions.*`、`sessions.scope().conversation` 与最近会话回退，无法解析会话时附带诊断信息。
+- **AI 推荐报表可选表范围**：选择 InfluxDB 3 连接后，表单通过新增的 `connections.tables` RPC 列出库中用户表，可按需多选最多 8 张来限定分析和推荐范围（不选则由 AI 自行挑选；TDengine 连接只读显示其超级表）；选中的表写入 `/db-report-advisor` 提示，技能据此跳过让用户选表的步骤，只在指定表内画像和推荐。
+- **看板推荐技能**：新增内置运行时技能 `db-dashboard-advisor`，支持 `/db-dashboard-advisor` 显式调用；只编排已保存报表（不生成 SQL、不编造 `reportId`），先检查现有看板，再按 12 列网格、图表尺寸、主题与刷新间隔规则组合候选，引用报表名称、图表类型、连接和布局取舍说明理由，经 `db_propose_dashboard` 提交到看板页的「AI 推荐看板（待确认）」区，用户确认后才保存为正式看板。
+- **看板 AI 推荐与工具**：新增 `db_list_dashboards`、`db_get_dashboard`、`db_propose_dashboard`、`db_save_dashboard` 工具和看板页「AI 推荐看板」按钮（新建 AI 对话并发送 `/db-dashboard-advisor` 提示，可多选最多 12 张报表限定范围）；待确认看板推荐保存在新增的 `dashboard_suggestions` 表（状态版本 v4，旧数据自动迁移），看板页显示真实预览并支持保存或忽略；删除报表时自动清理待确认推荐中对它的引用。
+
+### Added
+
+- **Report advisor skill**: new embedded runtime skill `db-report-advisor`, invocable with `/db-report-advisor`; selects chart types from table structure and lightweight profiling, verifies every candidate SQL through `db_query`, and explains "why it fits" with observed evidence; reports are saved only after user confirmation. The skill registers through the optional host skills service, so the plugin still activates on hosts without skill support.
+- **Reports page AI suggestion button**: the Reports page adds an "AI report suggestions" button that picks a target connection (plus optional extra instructions), starts a new AI conversation (preferring `uiWorkspace.connectWorkspace` to reuse the target workspace's blank session or create one) and sends a `/db-report-advisor` prompt there, keeping existing conversations clean; sending retains the session through `sessions.using` and calls the Session face's `prompt` (the same path as the composer), then reveals the conversation through `uiWorkspace.openSession`. Older hosts fall back to `connection.api.sessions.*`, `sessions.scope().conversation` or the most recent session, and unresolvable sessions include diagnostics.
+- **Optional table scope for AI suggestions**: after picking an InfluxDB 3 connection, the form loads the database's user tables through the new `connections.tables` RPC and lets the user pick up to 8 to scope analysis and recommendations (empty lets the AI choose; TDengine connections show their super table read-only). The picked tables go into the `/db-report-advisor` prompt, and the skill skips its table-picking step to profile and recommend only within those tables.
+- **Dashboard advisor skill**: new embedded runtime skill `db-dashboard-advisor`, invocable with `/db-dashboard-advisor`; it only composes saved reports (no SQL generation, no fabricated `reportId`), checks existing dashboards first, arranges candidates under the 12-column grid, chart-size, theme and refresh-interval rules, explains choices with report names, chart types, connections and layout trade-offs, and submits them through `db_propose_dashboard` to the Dashboards page's "AI dashboard suggestions (pending)" area; dashboards are saved only after user confirmation.
+- **Dashboard AI suggestions and tools**: new `db_list_dashboards`, `db_get_dashboard`, `db_propose_dashboard` and `db_save_dashboard` tools plus an **AI dashboard suggestions** button on the Dashboards page (starts a new AI conversation with the `/db-dashboard-advisor` prompt and lets the user scope up to 12 reports); pending dashboard suggestions live in the new `dashboard_suggestions` table (state version v4, old data migrates automatically), render real previews on the Dashboards page and can be saved or dismissed; deleting a report prunes pending suggestions that referenced it.
+
 ## [0.1.0] - 2026-12-22
 
 首个公开版本，以 MIT 协议开源。

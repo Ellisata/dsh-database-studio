@@ -6,10 +6,87 @@
  */
 
 import { REPORT_MUTABLE_FIELDS } from './lib/report-model.js'
+import { DASHBOARD_MUTABLE_FIELDS } from './lib/dashboard-model.js'
 import { CHART_TYPES } from './shared/chart-types.js'
+import {
+  DASHBOARD_COCKPIT_THEMES,
+  DASHBOARD_REFRESH_INTERVAL_OPTIONS,
+  DASHBOARD_SERIES_PALETTES,
+  DASHBOARD_THEME_PRESETS,
+} from './shared/dashboard-policy.js'
+import { PROPOSE_DASHBOARD_TOOL_NAME, PROPOSE_REPORT_TOOL_NAME } from './shared/tool-names.js'
+
+const DASHBOARD_THEME_IDS = Object.freeze([
+  'classic', ...Object.keys(DASHBOARD_THEME_PRESETS), ...DASHBOARD_COCKPIT_THEMES,
+])
+const DASHBOARD_PALETTE_IDS = Object.freeze(Object.keys(DASHBOARD_SERIES_PALETTES))
 
 function textBlock(text) {
   return { type: 'text', text }
+}
+
+/** Chart configuration parameters shared by db_save_report and db_propose_report. */
+const CHART_PARAMETER_PROPERTIES = {
+  chartType: {
+    type: 'string',
+    enum: [...CHART_TYPES],
+    description: '图表类型；combo 的首个数值列画柱状，其余画折线；dualCombo 的首个数值列画左轴柱状、其余画右轴折线；scatter 为数值散点，heatmap 为行列热力矩阵，histogram 为数值分布，tank 为液位罐图，pie/donut 为占比图，sparkline 为趋势指标卡，alarmList 为告警列表，stateTimeline 为状态时间线。',
+  },
+  xField: { type: 'string', description: '可选：横轴时间或分类列名；heatmap 作列，scatter 作 X 数值列，alarmList/stateTimeline 作时间列。' },
+  yFields: { type: 'array', items: { type: 'string' }, description: '可选：要绘制的数值列名；scatter 多列各自成系列，heatmap/histogram 取首个数值列。' },
+  seriesField: { type: 'string', description: '仅 heatmap：行分类列名（如设备或测点）；与 xField、yFields 首个数值列组成矩阵。' },
+  severityField: { type: 'string', description: '仅 alarmList：告警级别列名；省略时按常见字段名推断并使用中性样式。' },
+  messageField: { type: 'string', description: '仅 alarmList：告警内容列名；省略时按常见字段名推断。' },
+  stateField: { type: 'string', description: '仅 stateTimeline：设备/流程状态列名；省略时按常见字段名推断。' },
+  histogramBins: { type: 'integer', minimum: 3, maximum: 40, description: '仅 histogram：分箱数量，默认 12。' },
+  gaugeMin: { type: 'number', description: '仅 gauge / tank：量程下限，默认 0。' },
+  gaugeMax: { type: 'number', description: '仅 gauge / tank：量程上限，默认 100，必须大于下限。' },
+  gaugeWarn: { type: 'number', description: '仅 gauge / tank：预警阈值（绝对值），省略表示不启用。' },
+  gaugeDanger: { type: 'number', description: '仅 gauge / tank：告警阈值（绝对值），省略表示不启用。' },
+  unit: { type: 'string', description: '仅 gauge / tank：显示单位，例如 °C、MPa、kWh。' },
+}
+
+/** Dashboard configuration parameters shared by db_save_dashboard and db_propose_dashboard. */
+const DASHBOARD_PARAMETER_PROPERTIES = {
+  name: { type: 'string', description: '用户可读的看板名称，简短中文，体现主题和时间范围（最多 100 字）。' },
+  description: { type: 'string', description: '可选：看板说明或推荐理由，1–2 句话，引用被引用报表的名称、图表类型和布局思路（最多 500 字）。' },
+  theme: {
+    type: 'string',
+    enum: [...DASHBOARD_THEME_IDS],
+    description: '可选：看板主题；classic 为经典浅色，sea / forest / amber / violet 为浅色预置，cockpit / cockpit-frost / cockpit-deep / cockpit-mist / cockpit-galaxy 为驾驶舱风格（适合投屏），默认 classic。',
+  },
+  themePalette: {
+    type: 'string',
+    enum: [...DASHBOARD_PALETTE_IDS],
+    description: '可选：数据系列配色（balanced / cool / warm / contrast），省略时默认 balanced。',
+  },
+  refreshIntervalSec: {
+    type: 'integer',
+    enum: [...DASHBOARD_REFRESH_INTERVAL_OPTIONS],
+    description: '可选：自动刷新间隔（秒），0 表示不轮询，默认 0；只有用户要求实时/轮询或投屏时才设置大于 0。',
+  },
+  widgets: {
+    type: 'array',
+    minItems: 1,
+    maxItems: 50,
+    description: '看板组件列表，每个组件引用一张已保存报表并给出网格尺寸。',
+    items: {
+      type: 'object',
+      properties: {
+        reportId: { type: 'string', description: '已保存报表的 id，由 db_list_reports / db_get_report 取得。' },
+        w: { type: 'integer', minimum: 3, maximum: 12, description: '占用网格列数（12 列网格，默认按图表类型自动取值）。' },
+        h: { type: 'integer', minimum: 2, maximum: 8, description: '占用网格行数（默认按图表类型自动取值）。' },
+        x: { type: 'integer', minimum: 0, maximum: 11, description: '可选：起始列；省略时由服务端自动排布。' },
+        y: { type: 'integer', minimum: 0, description: '可选：起始行；省略时由服务端自动排布。' },
+      },
+      required: ['reportId'],
+      additionalProperties: false,
+    },
+  },
+}
+
+function dashboardFieldsFrom(input) {
+  return Object.fromEntries(DASHBOARD_MUTABLE_FIELDS.map((field) => [field, input[field]]))
 }
 
 function renderStructured(value) {
@@ -242,23 +319,7 @@ export function createTools(service) {
         name: { type: 'string', description: '用户可读的报表名称。' },
         description: { type: 'string', description: '可选：一句话说明报表展示什么。' },
         sql: { type: 'string', description: '已通过 db_query 验证的只读 SQL。' },
-        chartType: {
-          type: 'string',
-          enum: [...CHART_TYPES],
-          description: '图表类型；combo 的首个数值列画柱状，其余画折线；dualCombo 的首个数值列画左轴柱状、其余画右轴折线；scatter 为数值散点，heatmap 为行列热力矩阵，histogram 为数值分布，tank 为液位罐图，pie/donut 为占比图，sparkline 为趋势指标卡，alarmList 为告警列表，stateTimeline 为状态时间线。',
-        },
-        xField: { type: 'string', description: '可选：横轴时间或分类列名；heatmap 作列，scatter 作 X 数值列，alarmList/stateTimeline 作时间列。' },
-        yFields: { type: 'array', items: { type: 'string' }, description: '可选：要绘制的数值列名；scatter 多列各自成系列，heatmap/histogram 取首个数值列。' },
-        seriesField: { type: 'string', description: '仅 heatmap：行分类列名（如设备或测点）；与 xField、yFields 首个数值列组成矩阵。' },
-        severityField: { type: 'string', description: '仅 alarmList：告警级别列名；省略时按常见字段名推断并使用中性样式。' },
-        messageField: { type: 'string', description: '仅 alarmList：告警内容列名；省略时按常见字段名推断。' },
-        stateField: { type: 'string', description: '仅 stateTimeline：设备/流程状态列名；省略时按常见字段名推断。' },
-        histogramBins: { type: 'integer', minimum: 3, maximum: 40, description: '仅 histogram：分箱数量，默认 12。' },
-        gaugeMin: { type: 'number', description: '仅 gauge / tank：量程下限，默认 0。' },
-        gaugeMax: { type: 'number', description: '仅 gauge / tank：量程上限，默认 100，必须大于下限。' },
-        gaugeWarn: { type: 'number', description: '仅 gauge / tank：预警阈值（绝对值），省略表示不启用。' },
-        gaugeDanger: { type: 'number', description: '仅 gauge / tank：告警阈值（绝对值），省略表示不启用。' },
-        unit: { type: 'string', description: '仅 gauge / tank：显示单位，例如 °C、MPa、kWh。' },
+        ...CHART_PARAMETER_PROPERTIES,
       },
       required: ['connectionId', 'name', 'sql', 'chartType'],
       additionalProperties: false,
@@ -286,5 +347,200 @@ export function createTools(service) {
     },
   }
 
-  return [listConnectionsTool, describeTool, queryTool, listReportsTool, getReportTool, saveReportTool]
+  const proposeReportTool = {
+    name: PROPOSE_REPORT_TOOL_NAME,
+    description: '把一条已通过 db_query 验证的推荐报表提交到「数据库工作台 → 报表」页的「AI 推荐（待确认）」区域，用户在页面里可以直接看到真实图表预览并确认保存；本工具只保存待确认推荐，不写入正式报表，也不代表用户已同意保存。参数与 db_save_report 的图表配置一致：connectionId、name、description（推荐原因）、sql、chartType、xField、yFields 以及对应图表类型的可选字段。推荐报表时对每条候选调用一次（一次推荐最多 8 条），再输出文字汇总。',
+    parameters: {
+      type: 'object',
+      properties: {
+        connectionId: { type: 'string', description: '数据连接 id。' },
+        name: { type: 'string', description: '用户可读的报表名称。' },
+        description: { type: 'string', description: '推荐原因，1–2 句话，引用观察到的字段类型、维度基数、时间跨度等证据（最多 500 字）。' },
+        sql: { type: 'string', description: '已通过 db_query 验证的只读 SQL。' },
+        ...CHART_PARAMETER_PROPERTIES,
+      },
+      required: ['connectionId', 'name', 'sql', 'chartType'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          connectionId: { type: 'string' },
+          chartType: { type: 'string' },
+        },
+        required: ['id', 'name', 'connectionId', 'chartType'],
+      },
+      render: (_args, value) => [textBlock(`已将推荐「${value.name}」（图表: ${value.chartType}）提交到「数据库工作台 → 报表」的 AI 推荐（待确认）；用户可在报表页查看真实图表并确认保存。`)],
+    },
+    async execute(args) {
+      const input = args && typeof args === 'object' ? args : {}
+      const suggestion = await service.proposeReportSuggestion(Object.fromEntries(
+        REPORT_MUTABLE_FIELDS.map((field) => [field, input[field]]),
+      ))
+      return { id: suggestion.id, name: suggestion.name, connectionId: suggestion.connectionId, chartType: suggestion.chartType }
+    },
+  }
+
+  const listDashboardsTool = {
+    name: 'db_list_dashboards',
+    description: '列出「数据库工作台 → 看板」中已保存的看板，返回 id、名称、说明、主题、刷新间隔、组件数量、引用的报表 id 与名称、涉及的数据连接和更新时间，不返回组件坐标与报表 SQL。推荐看板或检查是否已有相同报表组合前使用；需要看板完整布局时再用 db_get_dashboard。',
+    parameters: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          dashboards: {
+            type: 'array',
+            items: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                id: { type: 'string' },
+                name: { type: 'string' },
+                description: { type: 'string' },
+                theme: { type: 'string' },
+                refreshIntervalSec: { type: 'integer' },
+                widgetCount: { type: 'integer' },
+                reportIds: { type: 'array', items: { type: 'string' } },
+                reportNames: { type: 'array', items: { type: 'string' } },
+                connectionNames: { type: 'array', items: { type: 'string' } },
+                updatedAt: { type: 'string' },
+              },
+              required: ['id', 'name', 'description', 'theme', 'refreshIntervalSec', 'widgetCount', 'reportIds', 'reportNames', 'connectionNames', 'updatedAt'],
+            },
+          },
+        },
+        required: ['dashboards'],
+      },
+      render: (_args, value) => {
+        if (value.dashboards.length === 0) {
+          return [textBlock('尚未保存任何看板。')]
+        }
+        return [textBlock(value.dashboards.map((dashboard) =>
+          `${dashboard.id} | ${dashboard.name} | ${dashboard.theme} | widgets=${dashboard.widgetCount} | reports=${dashboard.reportNames.join('、') || '—'}${dashboard.connectionNames.length ? ` | conn=${dashboard.connectionNames.join('、')}` : ''}${dashboard.description ? ` | ${dashboard.description}` : ''}`).join('\n'))]
+      },
+    },
+    async execute() {
+      return service.listDashboardsForAgent()
+    },
+  }
+
+  const getDashboardTool = {
+    name: 'db_get_dashboard',
+    description: '按看板 id 读取「数据库工作台」中一个看板的完整配置，包括名称、说明、主题、刷新间隔和组件列表（每个组件的 reportId、坐标 x/y 与尺寸 w/h），并附带 reportId 到报表名称的映射。复用或调整已有看板前使用；可先用 db_list_dashboards 找到 id。',
+    parameters: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '由 db_list_dashboards 返回的看板 id。' },
+      },
+      required: ['id'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: true,
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          description: { type: 'string' },
+          theme: { type: 'string' },
+          refreshIntervalSec: { type: 'integer' },
+          widgets: { type: 'array' },
+          reportNames: { type: 'object' },
+          updatedAt: { type: 'string' },
+        },
+        required: ['id', 'name', 'widgets'],
+      },
+      render: (_args, value) => renderStructured(value),
+    },
+    async execute(args) {
+      const input = args && typeof args === 'object' ? args : {}
+      return service.getDashboardForAgent(input.id)
+    },
+  }
+
+  const proposeDashboardTool = {
+    name: PROPOSE_DASHBOARD_TOOL_NAME,
+    description: '把一份看板方案提交到「数据库工作台 → 看板」页的「AI 推荐（待确认）」区域，用户可在页面里直接看到真实预览（每个组件运行对应报表的查询）并确认保存。参数：name、description（推荐理由）、theme、themePalette（可选）、refreshIntervalSec（可选）和 widgets（每项 { reportId, w, h, x?, y? }，reportId 必须引用已保存报表）。本工具只保存待确认推荐，不写入正式看板，也不代表用户已同意保存；推荐看板时对候选调用一次，再输出文字汇总。',
+    parameters: {
+      type: 'object',
+      properties: { ...DASHBOARD_PARAMETER_PROPERTIES },
+      required: ['name', 'widgets'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          theme: { type: 'string' },
+          widgetCount: { type: 'integer' },
+        },
+        required: ['id', 'name', 'theme', 'widgetCount'],
+      },
+      render: (_args, value) => [textBlock(`已将看板推荐「${value.name}」（主题: ${value.theme}，组件: ${value.widgetCount} 个）提交到「数据库工作台 → 看板」的 AI 推荐（待确认）；用户可在看板页查看真实预览并确认保存。`)],
+    },
+    async execute(args) {
+      const input = args && typeof args === 'object' ? args : {}
+      const suggestion = await service.proposeDashboardSuggestion(dashboardFieldsFrom(input))
+      return {
+        id: suggestion.id,
+        name: suggestion.name,
+        theme: suggestion.theme,
+        widgetCount: Array.isArray(suggestion.widgets) ? suggestion.widgets.length : 0,
+      }
+    },
+  }
+
+  const saveDashboardTool = {
+    name: 'db_save_dashboard',
+    description: '把一份看板方案保存为「数据库工作台」中的正式看板。仅在用户明确确认要保存某份看板方案后调用；参数与 db_propose_dashboard 一致：name、description、theme、themePalette（可选）、refreshIntervalSec（可选）和 widgets（reportId 必须引用已保存报表；omit x/y 由服务端按网格自动排布）。未经用户确认不要调用。',
+    parameters: {
+      type: 'object',
+      properties: { ...DASHBOARD_PARAMETER_PROPERTIES },
+      required: ['name', 'widgets'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          id: { type: 'string' },
+          name: { type: 'string' },
+          theme: { type: 'string' },
+          widgetCount: { type: 'integer' },
+        },
+        required: ['id', 'name', 'theme', 'widgetCount'],
+      },
+      render: (_args, value) => [textBlock(`已保存看板「${value.name}」（id: ${value.id}，主题: ${value.theme}，组件: ${value.widgetCount} 个）。它已出现在「数据库工作台 → 看板」中。`)],
+    },
+    async execute(args) {
+      const input = args && typeof args === 'object' ? args : {}
+      const saved = await service.saveDashboard(dashboardFieldsFrom(input))
+      return {
+        id: saved.id,
+        name: saved.name,
+        theme: saved.theme,
+        widgetCount: Array.isArray(saved.widgets) ? saved.widgets.length : 0,
+      }
+    },
+  }
+
+  return [
+    listConnectionsTool, describeTool, queryTool, listReportsTool, getReportTool, saveReportTool, proposeReportTool,
+    listDashboardsTool, getDashboardTool, proposeDashboardTool, saveDashboardTool,
+  ]
 }

@@ -40,6 +40,18 @@ export const CSS = `
 .tsSectionSub { margin: 5px 0 0; max-width: 780px; font-size: 13px; line-height: 1.55; color: var(--ts-ui-label-secondary); }
 .tsHeadActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .tsFilterBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.tsAdvisorBar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--ts-ui-border-l2); border-radius: 10px; background: var(--ts-ui-bg-layer-1); }
+.tsAdvisorHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.tsAdvisorHead strong { font-size: 13px; font-weight: 600; }
+.tsAdvisorFields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.tsAdvisorFields > .ts-field { flex: 1 1 220px; min-width: 180px; }
+.tsAdvisorActions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.tsAdvisorTables { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tsAdvisorTablesHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tsAdvisorTablesCount { font-size: 12px; color: var(--ts-ui-brand-primary); }
+.tsAdvisorTablesState { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ts-ui-label-secondary); }
+.tsAdvisorTablesSearch { max-width: 260px; }
+.tsAdvisorTablesGrid { max-height: 120px; }
 .tsFilterSearch { flex: 1 1 240px; max-width: 380px; min-width: 180px; }
 .tsFilterSelect { flex: 0 1 auto; width: auto; min-width: 130px; max-width: 220px; }
 .tsFilterCount { color: var(--ts-ui-label-secondary); font-size: 12px; white-space: nowrap; }
@@ -97,7 +109,7 @@ export const CSS = `
 .ts-input:focus { outline: none; border-color: var(--ts-ui-brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ts-ui-brand-primary) 18%, transparent); }
 .ts-input:disabled { opacity: 0.55; }
 .ts-select { cursor: pointer; }
-.ts-textarea { min-height: 190px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre; tab-size: 2; overflow: auto; }
+.ts-textarea { min-height: 190px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; tab-size: 2; overflow: auto; }
 .tsSqlActions { display: flex; justify-content: flex-start; margin-top: 6px; }
 .ts-secretWrap { position: relative; }
 .ts-secretWrap .ts-input { padding-right: 36px; }
@@ -108,6 +120,7 @@ export const CSS = `
 .ts-checkPill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; font-size: 12px; color: var(--ts-ui-label-secondary); cursor: pointer; }
 .ts-checkPill input { margin: 0; accent-color: var(--ts-ui-brand-primary); }
 .ts-checkPillOn { color: var(--ts-ui-label-primary); background: color-mix(in srgb, var(--ts-ui-brand-primary) 10%, transparent); }
+.ts-checkPillDisabled { opacity: 0.5; cursor: not-allowed; }
 .ts-segmented { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .ts-segment { min-height: 30px; padding: 0 10px; border: 1px solid var(--ts-ui-border-l1); border-radius: 7px; background: transparent; color: var(--ts-ui-label-secondary); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .ts-segment:hover:not(:disabled) { color: var(--ts-ui-label-primary); background: color-mix(in srgb, var(--ts-ui-label-primary) 5%, transparent); }
@@ -164,13 +177,23 @@ export const CSS = `
 .tsModelSyncRow .ts-field { flex: 1 1 220px; }
 .tsModelSourceCard .tsMetaGrid { min-height: 60px; }
 .tsModelSourceCard .ts-help { margin: 0; }
+/* Connection cards share the square report-card footprint so the grid reads as even tiles. */
+.tsConnectionGrid { gap: 12px 8px; align-items: stretch; }
+.tsConnectionGrid > .tsConnectionCard { aspect-ratio: 1 / 1; max-height: 320px; }
 .tsReportMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ts-ui-label-secondary); font-size: 12px; }
 .tsConnectionName { overflow-wrap: anywhere; }
 .tsDot { opacity: 0.6; }
 .tsSqlSnippet { margin: 0; max-height: 104px; padding: 10px 12px; overflow: auto; border: 1px solid var(--ts-ui-border-l1); border-radius: 8px; background: var(--ts-ui-bg-base); color: var(--ts-ui-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre; tab-size: 2; }
 /* Report library cards: an accent glyph, a calm hierarchy and a compact SQL preview. */
-.tsReportGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 18px; }
+.tsReportGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 12px 8px; align-items: stretch; }
 .tsReportCard { --ts-report-accent: var(--ts-ui-brand-primary); --ts-card-accent: var(--ts-report-accent); --ts-report-ink: color-mix(in srgb, var(--ts-report-accent) 58%, var(--ts-ui-label-primary)); position: relative; gap: 13px; padding: 18px 20px 20px; overflow: hidden; }
+/* Saved report cards use a square footprint so the library reads as even tiles; suggestion cards hold a fixed-height chart preview and stay auto-height. */
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard { aspect-ratio: 1 / 1; max-height: 320px; }
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsSqlBlock { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsSqlSnippet { flex: 1 1 auto; min-height: 0; }
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsReportHead,
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsReportMeta { flex: none; }
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsDeleteNotice { flex: none; }
 .tsReportCard::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; pointer-events: none; opacity: .82; background: linear-gradient(90deg, var(--ts-report-accent), color-mix(in srgb, var(--ts-report-accent) 30%, transparent) 46%, transparent 92%); }
 .tsReportCard[data-chart-type="area"] { --ts-report-accent: var(--ts-ui-state-success-primary); }
 .tsReportCard[data-chart-type="bar"] { --ts-report-accent: var(--ts-ui-state-warn-primary); }
@@ -379,7 +402,10 @@ export const CSS = `
 .tsDashRefreshHelp { grid-column: 1 / -1; margin-top: -4px; }
 .tsDashDescription { margin: 0 0 14px; color: var(--ts-ui-label-secondary); font-size: 13px; line-height: 1.5; }
 .tsDashLayout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; min-width: 0; }
-.tsDashLayoutEditing { grid-template-columns: 252px minmax(0, 1fr); }
+.tsDashLayoutEditing { grid-template-columns: 252px minmax(0, 1fr); align-items: stretch; }
+/* The editing canvas stretches alongside the report palette so items below a
+   short dashboard can still be dropped onto the right column. */
+.tsDashLayoutEditing .tsDashMain > .tsCanvas { flex: 1; }
 .tsDashMain { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .tsPalette { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--ts-ui-border-l1); border-radius: 14px; background: var(--ts-ui-bg-layer-1); }
 .tsPaletteHead { display: flex; flex-direction: column; gap: 4px; }
@@ -460,6 +486,11 @@ export const CSS = `
   .tsDashSelectWrap { max-width: none; }
   .tsDashSelect { max-width: none; }
   .tsHeadActions { justify-content: flex-start; }
+}
+@media (max-width: 380px) {
+  /* Below this width a square card is shorter than its content, so let it grow. */
+  .tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard,
+  .tsConnectionGrid > .tsConnectionCard { aspect-ratio: auto; max-height: none; }
 }
 /* Cockpit theme: midnight aurora — overrides plugin tokens, not DSH host tokens. */
 .tsPageCockpit {
@@ -966,4 +997,24 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
   .tsCockpitClockWrap { align-items: flex-start; }
   .tsDashThemeField { flex-wrap: wrap; }
 }
+.tsSuggestionSection { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; padding: 14px; border: 1px solid var(--ts-ui-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--ts-ui-brand-primary) 4%, var(--ts-ui-bg-layer-1)); }
+.tsSuggestionHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.tsSuggestionHeading { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tsSuggestionTitle { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; font-weight: 600; color: var(--ts-ui-label-primary); }
+.tsSuggestionTitle svg { color: var(--ts-ui-brand-primary); flex: none; }
+.tsSuggestionCount { font-weight: 500; }
+.tsSuggestionHelp { margin: 0; color: var(--ts-ui-label-secondary); font-size: 12px; line-height: 1.5; }
+.tsSuggestionGrid { align-items: start; }
+.tsSuggestionCard { gap: 11px; }
+.tsSuggestionTag { margin-left: auto; }
+.tsSuggestionPreview { display: flex; flex-direction: column; height: 240px; min-height: 200px; min-width: 0; overflow: hidden; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; padding: 6px; background: var(--ts-ui-bg-base); }
+.tsSuggestionPreview > * { flex: 1; min-width: 0; min-height: 0; }
+.tsSuggestionList { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tsDashSuggestionCard { min-width: 0; }
+.tsDashSuggestPreview { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-base); }
+.tsDashSuggestWidget { display: flex; flex-direction: column; min-width: 0; height: 180px; overflow: hidden; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-layer-1); }
+.tsDashSuggestWidgetHead { display: flex; flex: none; align-items: center; gap: 6px; min-height: 32px; padding: 6px 10px; border-bottom: 1px solid var(--ts-ui-border-l1); }
+.tsDashSuggestWidgetTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.tsDashSuggestWidgetBody { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 10px 10px; overflow: hidden; }
+.tsDashSuggestWidgetBody > * { flex: 1; min-width: 0; min-height: 0; }
 `

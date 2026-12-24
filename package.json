@@ -33,6 +33,7 @@
   "files": [
     "index.js",
     "tools.js",
+    "skills",
     "routes.js",
     "contracts.js",
     "diagnostics.js",

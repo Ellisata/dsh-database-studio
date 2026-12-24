@@ -78,6 +78,7 @@
     CONNECTIONS_SAVE: "connections.save",
     CONNECTIONS_DELETE: "connections.delete",
     CONNECTIONS_TEST: "connections.test",
+    CONNECTIONS_TABLES: "connections.tables",
     THING_SOURCES_SAVE: "thingSources.save",
     THING_SOURCES_DELETE: "thingSources.delete",
     THING_SOURCES_TEST: "thingSources.test",
@@ -87,8 +88,14 @@
     REPORTS_DELETE: "reports.delete",
     REPORTS_RUN: "reports.run",
     REPORTS_PREVIEW: "reports.preview",
+    SUGGESTIONS_ACCEPT: "suggestions.accept",
+    SUGGESTIONS_DISMISS: "suggestions.dismiss",
+    SUGGESTIONS_CLEAR: "suggestions.clear",
     DASHBOARDS_SAVE: "dashboards.save",
-    DASHBOARDS_DELETE: "dashboards.delete"
+    DASHBOARDS_DELETE: "dashboards.delete",
+    DASHBOARD_SUGGESTIONS_ACCEPT: "dashboardSuggestions.accept",
+    DASHBOARD_SUGGESTIONS_DISMISS: "dashboardSuggestions.dismiss",
+    DASHBOARD_SUGGESTIONS_CLEAR: "dashboardSuggestions.clear"
   });
 
   // src/client/constants.js
@@ -163,11 +170,13 @@
     return slots.register(registration, component);
   }
   var connectionRpc = null;
+  var connectionApi = null;
   function bindConnectionRpc(ctx) {
     const connection = readClientService(ctx, "connection");
     const rpc = connection?.rpc;
     if (rpc === void 0 || rpc === null || typeof rpc.call !== "function") return false;
     connectionRpc = rpc;
+    connectionApi = connection?.api ?? null;
     return true;
   }
   function hasConnectionRpc() {
@@ -178,6 +187,325 @@
       return Promise.reject(new Error("\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0\u5C1A\u672A\u8FDE\u63A5\u5230\u5BBF\u4E3B\u670D\u52A1\uFF0C\u8BF7\u7A0D\u540E\u91CD\u8BD5\u3002"));
     }
     return connectionRpc.call(RPC_CHANNEL, RPC_ENDPOINT, payload, signal);
+  }
+  var conversationCtx = null;
+  function bindConversationBridge(ctx) {
+    conversationCtx = ctx ?? null;
+  }
+  function pickRecentSessionSummary(snapshot) {
+    const ids = Array.isArray(snapshot?.ids) ? snapshot.ids : Object.keys(snapshot?.byId || {});
+    let best;
+    let bestUpdated = -Infinity;
+    for (const id of ids) {
+      if (typeof id !== "string" || id === "") continue;
+      const summary = snapshot?.byId ? snapshot.byId[id] : void 0;
+      const updated = Number.isFinite(summary?.updatedAt) ? summary.updatedAt : 0;
+      if (best === void 0 || updated > bestUpdated) {
+        best = { id, summary };
+        bestUpdated = updated;
+      }
+    }
+    return best;
+  }
+  function pickRecentSessionId(snapshot) {
+    return pickRecentSessionSummary(snapshot)?.id;
+  }
+  function preferredSessionId(snapshot) {
+    if (nonEmptyString(snapshot?.current)) return snapshot.current;
+    return pickRecentSessionId(snapshot);
+  }
+  function selectSession(sessions, id) {
+    try {
+      if (typeof sessions.open === "function") sessions.open(id);
+    } catch {
+    }
+  }
+  function revealSession(uiWorkspace, sessions, id) {
+    if (uiWorkspace !== void 0 && uiWorkspace !== null && typeof uiWorkspace.openSession === "function") {
+      try {
+        uiWorkspace.openSession(id);
+        return;
+      } catch {
+      }
+    }
+    selectSession(sessions, id);
+  }
+  function conversationOf(scope) {
+    if (scope === void 0 || scope === null) return void 0;
+    let conversation;
+    try {
+      conversation = scope.conversation;
+    } catch {
+      conversation = void 0;
+    }
+    if ((conversation === void 0 || conversation === null) && typeof scope.get === "function") {
+      try {
+        conversation = scope.get("conversation");
+      } catch {
+        conversation = void 0;
+      }
+    }
+    return conversation !== void 0 && conversation !== null && typeof conversation.send === "function" ? conversation : void 0;
+  }
+  function nonEmptyString(value) {
+    return typeof value === "string" && value !== "";
+  }
+  function shortError(error) {
+    const text = error && error.message ? String(error.message) : String(error);
+    return text.slice(0, 120);
+  }
+  function browserTimeZone() {
+    try {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      return nonEmptyString(zone) ? zone : void 0;
+    } catch {
+      return void 0;
+    }
+  }
+  function pickWorkspaceId(workspaceSnapshot, snapshot) {
+    const items = Array.isArray(workspaceSnapshot?.items) ? workspaceSnapshot.items : [];
+    const preferred = preferredSessionId(snapshot);
+    if (nonEmptyString(preferred)) {
+      const bySession = items.find((item) => Array.isArray(item.sessionIds) && item.sessionIds.includes(preferred));
+      if (nonEmptyString(bySession?.workspaceId)) return bySession.workspaceId;
+      const cwd = snapshot?.byId?.[preferred]?.cwd;
+      if (nonEmptyString(cwd)) {
+        const byCwd = items.find((item) => item.path === cwd);
+        if (nonEmptyString(byCwd?.workspaceId)) return byCwd.workspaceId;
+      }
+    }
+    const recentWorkspace = workspaceSnapshot?.recentWorkspaceId;
+    if (nonEmptyString(recentWorkspace)) return recentWorkspace;
+    const first = items[0]?.workspaceId;
+    return nonEmptyString(first) ? first : void 0;
+  }
+  function currentSessionCwd(snapshot) {
+    const preferred = preferredSessionId(snapshot);
+    if (!nonEmptyString(preferred)) return void 0;
+    const cwd = snapshot?.byId?.[preferred]?.cwd;
+    return nonEmptyString(cwd) ? cwd : void 0;
+  }
+  async function resolveSessionId({
+    sessions,
+    workspaces,
+    uiWorkspace,
+    workspaceSnapshot,
+    api,
+    snapshot,
+    trace
+  }) {
+    const targetWorkspace = pickWorkspaceId(workspaceSnapshot, snapshot);
+    trace.push(`workspace=${targetWorkspace ?? "none"}`);
+    if (typeof uiWorkspace?.connectWorkspace === "function" && targetWorkspace !== void 0) {
+      try {
+        const created = await uiWorkspace.connectWorkspace(targetWorkspace);
+        if (nonEmptyString(created)) {
+          trace.push("created=uiWorkspace.connectWorkspace");
+          return created;
+        }
+        trace.push("uiWorkspace.connectWorkspace=empty");
+      } catch (error) {
+        trace.push(`uiWorkspace.connectWorkspace=error:${shortError(error)}`);
+      }
+    }
+    if (typeof workspaces?.connectWorkspace === "function" && targetWorkspace !== void 0) {
+      try {
+        const created = await workspaces.connectWorkspace(targetWorkspace);
+        if (nonEmptyString(created)) {
+          trace.push("created=connectWorkspace");
+          return created;
+        }
+        trace.push("connectWorkspace=empty");
+      } catch (error) {
+        trace.push(`connectWorkspace=error:${shortError(error)}`);
+      }
+    }
+    const cwd = currentSessionCwd(snapshot);
+    const createPayload = targetWorkspace !== void 0 ? { workspaceId: targetWorkspace } : cwd !== void 0 ? { cwd } : {};
+    if (typeof sessions?.create === "function") {
+      try {
+        const created = await sessions.create(createPayload);
+        if (nonEmptyString(created)) {
+          trace.push("created=sessions.create");
+          return created;
+        }
+        trace.push("sessions.create=empty");
+      } catch (error) {
+        trace.push(`sessions.create=error:${shortError(error)}`);
+      }
+    }
+    if (typeof api?.sessions?.create === "function") {
+      try {
+        const response = await api.sessions.create(createPayload);
+        const result = response && typeof response === "object" && "result" in response ? response.result : response;
+        const created = result?.ok === true ? result.value?.sessionId : void 0;
+        if (nonEmptyString(created)) {
+          trace.push("created=api.create");
+          return created;
+        }
+        const message = result?.error?.message || result?.error?.code || "";
+        trace.push(`api.create=failed${message ? `:${shortError(message)}` : ""}`);
+      } catch (error) {
+        trace.push(`api.create=error:${shortError(error)}`);
+      }
+    }
+    if (nonEmptyString(snapshot?.current)) {
+      trace.push("reuse=current");
+      return snapshot.current;
+    }
+    const recent = pickRecentSessionId(snapshot);
+    if (recent !== void 0) {
+      trace.push("reuse=recent");
+      return recent;
+    }
+    return void 0;
+  }
+  async function promptViaApi(api, sessionId, text) {
+    const timeZone = browserTimeZone();
+    let response;
+    try {
+      response = await api.sessions.prompt({
+        sessionId,
+        mode: "queue",
+        content: [{ type: "text", text }],
+        ...timeZone === void 0 ? {} : { clientTimeZone: timeZone }
+      });
+    } catch (error) {
+      return { ok: false, reason: "failed", message: shortError(error) };
+    }
+    const result = response && typeof response === "object" && "result" in response ? response.result : response;
+    if (result?.ok === true) return { ok: true };
+    const message = result?.error?.message || result?.error?.code || "";
+    return { ok: false, reason: "failed", message: typeof message === "string" ? message : "" };
+  }
+  var ADVICE_REFERENCE_SOURCE = "dsh-database-studio";
+  async function promptViaSessionFace(sessions, sessionId, text, trace) {
+    if (typeof sessions?.using !== "function") {
+      trace.push("using=missing");
+      return { ok: false, reason: "unavailable" };
+    }
+    try {
+      return await sessions.using(sessionId, { source: ADVICE_REFERENCE_SOURCE }, async (reference) => {
+        const binding = reference?.binding;
+        const session = binding?.session;
+        if (session !== void 0 && session !== null && typeof session.prompt === "function") {
+          trace.push("prompt=session.prompt");
+          const result = await session.prompt([{ type: "text", text }], "queue");
+          if (result?.ok === true) return { ok: true };
+          const message = result?.error?.message || result?.error?.code || "";
+          return { ok: false, reason: "failed", message: typeof message === "string" ? message : "" };
+        }
+        const conversation = conversationOf(binding?.ctx);
+        if (conversation === void 0) {
+          trace.push("controller=missing");
+          return { ok: false, reason: "unavailable" };
+        }
+        trace.push("prompt=conversation");
+        try {
+          await conversation.send(text);
+          return { ok: true };
+        } catch (error) {
+          return { ok: false, reason: "failed", message: shortError(error) };
+        }
+      });
+    } catch (error) {
+      trace.push(`using=error:${shortError(error)}`);
+      return { ok: false, reason: "failed", message: shortError(error) };
+    }
+  }
+  async function promptViaConversation(sessions, sessionId, text, trace) {
+    if (sessions === void 0 || sessions === null) {
+      trace.push("scope=no-sessions");
+      return { ok: false, reason: "unavailable" };
+    }
+    let scoped;
+    try {
+      scoped = typeof sessions.scope === "function" ? sessions.scope(sessionId) : void 0;
+    } catch (error) {
+      trace.push(`scope=error:${shortError(error)}`);
+      scoped = void 0;
+    }
+    if (scoped === void 0 || scoped === null) {
+      if (!trace.some((entry) => entry.startsWith("scope="))) trace.push("scope=missing");
+      return { ok: false, reason: "no-session" };
+    }
+    trace.push("scope=yes");
+    const conversation = conversationOf(scoped);
+    if (conversation === void 0) {
+      trace.push("controller=missing");
+      return { ok: false, reason: "unavailable" };
+    }
+    trace.push("controller=yes");
+    try {
+      await conversation.send(text);
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, reason: "failed", message: shortError(error) };
+    }
+  }
+  async function sendPromptToCurrentSession(text, ctx = conversationCtx) {
+    if (!nonEmptyString(text) || text.trim() === "") return { ok: false, reason: "unavailable" };
+    if (ctx === null || ctx === void 0) return { ok: false, reason: "unavailable" };
+    const connection = readClientService(ctx, "connection");
+    const api = connectionApi ?? connection?.api;
+    const sessions = readClientService(ctx, "sessions");
+    const workspaces = readClientService(ctx, "workspaces");
+    const uiWorkspace = readClientService(ctx, "uiWorkspace");
+    const hasUsing = typeof sessions?.using === "function";
+    const hasApiPrompt = typeof api?.sessions?.prompt === "function";
+    if ((sessions === void 0 || sessions === null) && !hasApiPrompt) return { ok: false, reason: "unavailable" };
+    const trace = [];
+    trace.push(`using=${hasUsing ? "yes" : "no"}`);
+    trace.push(`api=${hasApiPrompt ? "yes" : api ? "partial" : "no"}`);
+    trace.push(`connection=${connection ? "yes" : "no"}`);
+    trace.push(`uiWorkspace=${uiWorkspace ? "yes" : "no"}`);
+    let snapshot = {};
+    if (sessions !== void 0 && sessions !== null) {
+      try {
+        const value = sessions.list?.getSnapshot?.();
+        if (value !== void 0 && value !== null) snapshot = value;
+      } catch {
+        snapshot = {};
+      }
+    }
+    trace.push(`current=${nonEmptyString(snapshot.current) ? "yes" : "no"}`);
+    trace.push(`listed=${Array.isArray(snapshot.ids) ? snapshot.ids.length : 0}`);
+    let workspaceSnapshot;
+    try {
+      workspaceSnapshot = workspaces?.list?.getSnapshot?.();
+    } catch {
+      workspaceSnapshot = void 0;
+    }
+    trace.push(`workspaces=${Array.isArray(workspaceSnapshot?.items) ? workspaceSnapshot.items.length : 0}`);
+    let sessionId;
+    try {
+      sessionId = await resolveSessionId({ sessions, workspaces, uiWorkspace, workspaceSnapshot, api, snapshot, trace });
+    } catch (error) {
+      trace.push(`resolve=error:${shortError(error)}`);
+      sessionId = void 0;
+    }
+    if (!nonEmptyString(sessionId)) return { ok: false, reason: "no-session", detail: trace.join(", ") };
+    const succeed = (result) => {
+      revealSession(uiWorkspace, sessions, sessionId);
+      return result;
+    };
+    if (hasUsing) {
+      const viaFace = await promptViaSessionFace(sessions, sessionId, text, trace);
+      if (viaFace.ok) return succeed(viaFace);
+      if (viaFace.reason === "failed") return viaFace;
+    }
+    if (hasApiPrompt) {
+      const viaApi = await promptViaApi(api, sessionId, text);
+      if (viaApi.ok) return succeed(viaApi);
+      if (viaApi.reason === "failed" && viaApi.message) return viaApi;
+      trace.push(`api.prompt=${viaApi.reason}`);
+    }
+    const viaConversation = await promptViaConversation(sessions, sessionId, text, trace);
+    if (viaConversation.ok) return succeed(viaConversation);
+    if (viaConversation.reason === "failed") return viaConversation;
+    trace.push(`conversation=${viaConversation.reason}`);
+    const reason = !hasUsing && viaConversation.reason === "unavailable" ? "unavailable" : "no-session";
+    return { ok: false, reason, detail: trace.join(", ") };
   }
   function confirmDialog(message) {
     if (typeof window === "undefined" || typeof window.confirm !== "function") return true;
@@ -486,6 +814,35 @@
     "reports.subtitle": "\u4FDD\u5B58\u53EA\u8BFB SQL \u548C\u56FE\u8868\u914D\u7F6E\u3002\u4FDD\u5B58\u540E\u7684\u62A5\u8868\u4F1A\u51FA\u73B0\u5728\u770B\u677F\u7F16\u8F91\u6A21\u5F0F\u7684\u62A5\u8868\u62BD\u5C49\u4E2D\u3002",
     "reports.new": "\u65B0\u5EFA\u62A5\u8868",
     "reports.refresh": "\u5237\u65B0\u62A5\u8868",
+    "reports.advisor.action": "AI \u63A8\u8350\u62A5\u8868",
+    "reports.advisor.hint": "\u8BA9 AI \u6839\u636E\u6240\u9009\u8FDE\u63A5\u7684\u8868\u7ED3\u6784\u548C\u6570\u636E\u5206\u5E03\u63A8\u8350\u62A5\u8868\uFF0C\u5E76\u8BF4\u660E\u4E3A\u4EC0\u4E48\u9002\u5408\u3002",
+    "reports.advisor.title": "\u8BA9 AI \u63A8\u8350\u62A5\u8868",
+    "reports.advisor.desc": "\u6BCF\u6B21\u53D1\u9001\u90FD\u4F1A\u65B0\u5EFA\u4E00\u4E2A AI \u5BF9\u8BDD\uFF0C\u4F7F\u7528 /db-report-advisor \u6280\u80FD\u5206\u6790\u6240\u9009\u8FDE\u63A5\u5E76\u7ED9\u51FA\u63A8\u8350\u3002",
+    "reports.advisor.connection": "\u76EE\u6807\u6570\u636E\u8FDE\u63A5",
+    "reports.advisor.tables": "\u5206\u6790\u7684\u8868\uFF08\u53EF\u9009\uFF09",
+    "reports.advisor.tablesHelp": "\u4E0D\u9009\u5219\u7531 AI \u81EA\u884C\u6311\u9009\uFF1B\u53EF\u591A\u9009\u5E93\u4E2D\u7684\u8868\u6765\u9650\u5B9A\u63A8\u8350\u8303\u56F4\uFF0C\u6700\u591A {max} \u5F20\u3002",
+    "reports.advisor.tablesLoading": "\u6B63\u5728\u8BFB\u53D6\u5E93\u4E2D\u7684\u8868\u2026",
+    "reports.advisor.tablesEmpty": "\u5E93\u4E2D\u6CA1\u6709\u627E\u5230\u53EF\u7528\u7684\u7528\u6237\u8868\u3002",
+    "reports.advisor.tablesError": "\u8BFB\u53D6\u8868\u5217\u8868\u5931\u8D25\uFF1A{message}\uFF08\u4ECD\u53EF\u76F4\u63A5\u53D1\u9001\uFF0C\u7531 AI \u81EA\u884C\u9009\u8868\uFF09",
+    "reports.advisor.tablesSearch": "\u641C\u7D22\u8868\u540D\u2026",
+    "reports.advisor.tablesNoMatch": "\u6CA1\u6709\u5339\u914D\u7684\u8868\u540D\u3002",
+    "reports.advisor.tablesTruncated": "\u5E93\u4E2D\u7684\u8868\u8F83\u591A\uFF0C\u4EC5\u5217\u51FA\u524D {count} \u5F20\uFF0C\u53EF\u7528\u641C\u7D22\u8FC7\u6EE4\u3002",
+    "reports.advisor.tablesSelected": "\u5DF2\u9009 {count} \u5F20",
+    "reports.advisor.tablesClear": "\u6E05\u7A7A\u9009\u62E9",
+    "reports.advisor.superTableHint": "\u8BE5\u8FDE\u63A5\u5DF2\u6307\u5B9A\u8D85\u7EA7\u8868\u300C{name}\u300D\uFF0CAI \u5C06\u57FA\u4E8E\u8FD9\u5F20\u8868\u63A8\u8350\u62A5\u8868\u3002",
+    "reports.advisor.note": "\u8865\u5145\u8BF4\u660E\uFF08\u53EF\u9009\uFF09",
+    "reports.advisor.notePlaceholder": "\u4F8B\u5982\uFF1A\u91CD\u70B9\u770B\u7535\u538B\u8D8B\u52BF\u548C\u544A\u8B66",
+    "reports.advisor.send": "\u53D1\u9001\u5230 AI \u5BF9\u8BDD",
+    "reports.advisor.sending": "\u53D1\u9001\u4E2D\u2026",
+    "reports.advisor.prompt": "/{skill} \u8BF7\u6839\u636E\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0\u8FDE\u63A5\u300C{name}\u300D\uFF08id {connectionId}\uFF0C{kind}\uFF0C\u5E93 {database}\uFF09\u63A8\u8350\u9002\u5408\u751F\u6210\u7684\u62A5\u8868\uFF0C\u5E76\u8BF4\u660E\u6BCF\u4E2A\u63A8\u8350\u4E3A\u4EC0\u4E48\u9002\u5408\u3002",
+    "reports.advisor.promptTables": "\u53EA\u5728\u4EE5\u4E0B\u8868\u8303\u56F4\u5185\u5206\u6790\u548C\u63A8\u8350\uFF1A{tables}\u3002",
+    "reports.advisor.tablesSeparator": "\u3001",
+    "reports.advisor.promptNote": "\u8865\u5145\u8981\u6C42\uFF1A{note}",
+    "reports.advisor.sent": "\u5DF2\u5728\u65B0 AI \u5BF9\u8BDD\u4E2D\u53D1\u9001\u63A8\u8350\u8BF7\u6C42\uFF0C\u6B63\u5728\u4E3A\u300C{name}\u300D\u751F\u6210\u63A8\u8350\u62A5\u8868\uFF1B\u5982\u672A\u81EA\u52A8\u5207\u6362\uFF0C\u8BF7\u6253\u5F00\u8BE5\u5BF9\u8BDD\u67E5\u770B\u3002",
+    "reports.advisor.noSession": "\u5F53\u524D\u6CA1\u6709\u53EF\u7528\u7684 AI \u5BF9\u8BDD\u4F1A\u8BDD\uFF0C\u8BF7\u5148\u6253\u5F00\u6216\u65B0\u5EFA\u4E00\u4E2A\u4F1A\u8BDD\uFF0C\u518D\u70B9\u51FB\u63A8\u8350\u3002",
+    "reports.advisor.detail": "\uFF08\u8BCA\u65AD\uFF1A{detail}\uFF09",
+    "reports.advisor.unavailable": "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u4ECE\u9875\u9762\u53D1\u9001\u5BF9\u8BDD\u6D88\u606F\uFF0C\u8BF7\u5728 AI \u5BF9\u8BDD\u4E2D\u8F93\u5165 /db-report-advisor\u3002",
+    "reports.advisor.failed": "\u53D1\u9001\u5931\u8D25\uFF1A{message}",
     "reports.searchPlaceholder": "\u641C\u7D22\u62A5\u8868\u540D\u79F0\u3001\u8BF4\u660E\u6216 SQL\u2026",
     "reports.filter.allConnections": "\u5168\u90E8\u8FDE\u63A5",
     "reports.filter.allChartTypes": "\u5168\u90E8\u56FE\u8868\u7C7B\u578B",
@@ -565,6 +922,18 @@
     "reports.previewMeta": "{rows} \u884C \xB7 {ms} ms",
     "reports.previewTruncated": "\u7ED3\u679C\u8F83\u591A\uFF0C\u4EC5\u663E\u793A\u524D {rows} \u884C\u3002",
     "reports.previewStale": "SQL \u5DF2\u4FEE\u6539\uFF0C\u4E0B\u9762\u662F\u4E0A\u4E00\u6B21\u67E5\u8BE2\u7684\u9884\u89C8\u3002\u8BF7\u91CD\u65B0\u8FD0\u884C\u3002",
+    "reports.suggestions.title": "AI \u63A8\u8350\uFF08\u5F85\u786E\u8BA4\uFF09",
+    "reports.suggestions.help": "AI \u6839\u636E\u8868\u7ED3\u6784\u4E0E\u6570\u636E\u753B\u50CF\u63A8\u8350\u7684\u62A5\u8868\uFF1B\u8FD9\u91CC\u76F4\u63A5\u663E\u793A\u771F\u5B9E\u67E5\u8BE2\u7ED3\u679C\u7684\u56FE\u8868\u9884\u89C8\uFF0C\u786E\u8BA4\u540E\u624D\u4F1A\u4FDD\u5B58\u4E3A\u6B63\u5F0F\u62A5\u8868\u3002",
+    "reports.suggestions.accept": "\u4FDD\u5B58\u4E3A\u62A5\u8868",
+    "reports.suggestions.dismiss": "\u5FFD\u7565",
+    "reports.suggestions.clear": "\u5168\u90E8\u5FFD\u7565",
+    "reports.suggestions.clearConfirm": "\u5FFD\u7565\u5168\u90E8 {count} \u6761 AI \u63A8\u8350\uFF1F",
+    "reports.suggestions.previewing": "\u6B63\u5728\u52A0\u8F7D\u56FE\u8868\u2026",
+    "reports.suggestions.previewError": "\u65E0\u6CD5\u52A0\u8F7D\u56FE\u8868\u9884\u89C8\uFF1A{message}",
+    "reports.suggestions.pendingTag": "\u5F85\u786E\u8BA4",
+    "reports.suggestions.accepted": "\u5DF2\u5C06\u300C{name}\u300D\u4FDD\u5B58\u4E3A\u62A5\u8868\u3002",
+    "reports.suggestions.dismissed": "\u5DF2\u5FFD\u7565\u8BE5\u63A8\u8350\u3002",
+    "reports.suggestions.cleared": "\u5DF2\u5FFD\u7565 {count} \u6761 AI \u63A8\u8350\u3002",
     "reports.save": "\u4FDD\u5B58\u62A5\u8868",
     "reports.savedMessage": "\u62A5\u8868\u300C{name}\u300D\u5DF2\u4FDD\u5B58\u3002",
     "reports.deletedMessage": "\u62A5\u8868\u5DF2\u5220\u9664\u3002",
@@ -653,6 +1022,44 @@
     "dash.unsaved": "\u672A\u4FDD\u5B58",
     "dash.savedMessage": "\u770B\u677F\u300C{name}\u300D\u5DF2\u4FDD\u5B58\u3002",
     "dash.deletedMessage": "\u770B\u677F\u5DF2\u5220\u9664\u3002",
+    "dash.advisor.action": "AI \u63A8\u8350\u770B\u677F",
+    "dash.advisor.hint": "\u8BA9 AI \u4ECE\u5DF2\u4FDD\u5B58\u62A5\u8868\u4E2D\u6311\u9009\u5E76\u7F16\u6392\u770B\u677F\u5E03\u5C40\uFF0C\u8BF4\u660E\u4E3A\u4EC0\u4E48\u8FD9\u6837\u7EC4\u5408\u3002",
+    "dash.advisor.title": "\u8BA9 AI \u63A8\u8350\u770B\u677F",
+    "dash.advisor.desc": "\u6BCF\u6B21\u53D1\u9001\u90FD\u4F1A\u65B0\u5EFA\u4E00\u4E2A AI \u5BF9\u8BDD\uFF0C\u4F7F\u7528 /db-dashboard-advisor \u6280\u80FD\u6839\u636E\u5DF2\u4FDD\u5B58\u62A5\u8868\u63A8\u8350\u770B\u677F\u4E0E\u5E03\u5C40\u3002",
+    "dash.advisor.reports": "\u4F7F\u7528\u7684\u62A5\u8868\uFF08\u53EF\u9009\uFF09",
+    "dash.advisor.reportsHelp": "\u4E0D\u9009\u5219\u7531 AI \u4ECE\u5DF2\u4FDD\u5B58\u62A5\u8868\u4E2D\u6311\u9009\uFF1B\u53EF\u591A\u9009\u6765\u9650\u5B9A\u8303\u56F4\uFF0C\u6700\u591A {max} \u5F20\u3002",
+    "dash.advisor.reportsSelected": "\u5DF2\u9009 {count} \u5F20",
+    "dash.advisor.reportsClear": "\u6E05\u7A7A\u9009\u62E9",
+    "dash.advisor.reportsSearch": "\u641C\u7D22\u62A5\u8868\u540D\u79F0\u2026",
+    "dash.advisor.reportsNoMatch": "\u6CA1\u6709\u5339\u914D\u7684\u62A5\u8868\u3002",
+    "dash.advisor.noReports": "\u5C1A\u672A\u4FDD\u5B58\u4EFB\u4F55\u62A5\u8868\u3002\u8BF7\u5148\u5728\u300C\u62A5\u8868\u300D\u9875\u751F\u6210\u6216\u4FDD\u5B58\u62A5\u8868\uFF0C\u518D\u8BA9 AI \u63A8\u8350\u770B\u677F\u3002",
+    "dash.advisor.note": "\u8865\u5145\u8BF4\u660E\uFF08\u53EF\u9009\uFF09",
+    "dash.advisor.notePlaceholder": "\u4F8B\u5982\uFF1A\u505A\u4E00\u4E2A\u8F66\u95F4\u603B\u89C8\u5927\u5C4F\uFF0C\u5B9E\u65F6\u5237\u65B0",
+    "dash.advisor.send": "\u53D1\u9001\u5230 AI \u5BF9\u8BDD",
+    "dash.advisor.sending": "\u53D1\u9001\u4E2D\u2026",
+    "dash.advisor.prompt": "/{skill} \u8BF7\u6839\u636E\u6570\u636E\u5E93\u5DE5\u4F5C\u53F0\u91CC\u5DF2\u4FDD\u5B58\u7684\u62A5\u8868\u63A8\u8350\u770B\u677F\u65B9\u6848\uFF0C\u7ED9\u51FA\u540D\u79F0\u3001\u4E3B\u9898\u3001\u5237\u65B0\u95F4\u9694\u3001\u7EC4\u4EF6\u6E05\u5355\u548C\u5E03\u5C40\u7406\u7531\u3002",
+    "dash.advisor.promptReports": "\u53EA\u4F7F\u7528\u4EE5\u4E0B\u62A5\u8868\uFF1A{reports}\u3002",
+    "dash.advisor.reportsSeparator": "\u3001",
+    "dash.advisor.promptNote": "\u8865\u5145\u8981\u6C42\uFF1A{note}",
+    "dash.advisor.sent": "\u5DF2\u5728\u65B0 AI \u5BF9\u8BDD\u4E2D\u53D1\u9001\u770B\u677F\u63A8\u8350\u8BF7\u6C42\uFF1B\u5982\u672A\u81EA\u52A8\u5207\u6362\uFF0C\u8BF7\u6253\u5F00\u8BE5\u5BF9\u8BDD\u67E5\u770B\u3002",
+    "dash.advisor.noSession": "\u5F53\u524D\u6CA1\u6709\u53EF\u7528\u7684 AI \u5BF9\u8BDD\u4F1A\u8BDD\uFF0C\u8BF7\u5148\u6253\u5F00\u6216\u65B0\u5EFA\u4E00\u4E2A\u4F1A\u8BDD\uFF0C\u518D\u70B9\u51FB\u63A8\u8350\u3002",
+    "dash.advisor.detail": "\uFF08\u8BCA\u65AD\uFF1A{detail}\uFF09",
+    "dash.advisor.unavailable": "\u5F53\u524D\u5BBF\u4E3B\u4E0D\u652F\u6301\u4ECE\u9875\u9762\u53D1\u9001\u5BF9\u8BDD\u6D88\u606F\uFF0C\u8BF7\u5728 AI \u5BF9\u8BDD\u4E2D\u8F93\u5165 /db-dashboard-advisor\u3002",
+    "dash.advisor.failed": "\u53D1\u9001\u5931\u8D25\uFF1A{message}",
+    "dash.suggestions.title": "AI \u63A8\u8350\u770B\u677F\uFF08\u5F85\u786E\u8BA4\uFF09",
+    "dash.suggestions.help": "AI \u6839\u636E\u5DF2\u4FDD\u5B58\u62A5\u8868\u7F16\u6392\u7684\u770B\u677F\u65B9\u6848\uFF1B\u8FD9\u91CC\u76F4\u63A5\u8FD0\u884C\u6BCF\u5F20\u62A5\u8868\u663E\u793A\u771F\u5B9E\u9884\u89C8\uFF0C\u786E\u8BA4\u540E\u624D\u4F1A\u4FDD\u5B58\u4E3A\u6B63\u5F0F\u770B\u677F\u3002",
+    "dash.suggestions.accept": "\u4FDD\u5B58\u4E3A\u770B\u677F",
+    "dash.suggestions.dismiss": "\u5FFD\u7565",
+    "dash.suggestions.clear": "\u5168\u90E8\u5FFD\u7565",
+    "dash.suggestions.clearConfirm": "\u5FFD\u7565\u5168\u90E8 {count} \u6761 AI \u770B\u677F\u63A8\u8350\uFF1F",
+    "dash.suggestions.pendingTag": "\u5F85\u786E\u8BA4",
+    "dash.suggestions.widgetCount": "{count} \u4E2A\u7EC4\u4EF6",
+    "dash.suggestions.noRefresh": "\u4E0D\u81EA\u52A8\u5237\u65B0",
+    "dash.suggestions.refreshInterval": "\u81EA\u52A8\u5237\u65B0\uFF1A{interval}",
+    "dash.suggestions.previewAria": "\u770B\u677F\u9884\u89C8",
+    "dash.suggestions.accepted": "\u5DF2\u5C06\u300C{name}\u300D\u4FDD\u5B58\u4E3A\u770B\u677F\u3002",
+    "dash.suggestions.dismissed": "\u5DF2\u5FFD\u7565\u8BE5\u770B\u677F\u63A8\u8350\u3002",
+    "dash.suggestions.cleared": "\u5DF2\u5FFD\u7565 {count} \u6761 AI \u770B\u677F\u63A8\u8350\u3002",
     "dash.createdMessage": "\u5DF2\u65B0\u5EFA\u770B\u677F\u300C{name}\u300D\uFF0C\u53EF\u4EE5\u5F00\u59CB\u7F16\u8F91\u4E86\u3002",
     "dash.validation.name": "\u8BF7\u586B\u5199\u770B\u677F\u540D\u79F0\u3002",
     "dash.unsavedConfirm": "\u5F53\u524D\u770B\u677F\u6709\u672A\u4FDD\u5B58\u7684\u4FEE\u6539\uFF0C\u786E\u5B9A\u653E\u5F03\u5417\uFF1F",
@@ -997,6 +1404,35 @@
     "reports.subtitle": "Save read-only SQL and chart settings. Saved reports appear in the report drawer while editing a dashboard.",
     "reports.new": "New report",
     "reports.refresh": "Refresh reports",
+    "reports.advisor.action": "AI report suggestions",
+    "reports.advisor.hint": "Ask the AI to suggest reports from the selected connection's table structure and data profile, with reasons why they fit.",
+    "reports.advisor.title": "Ask the AI for report suggestions",
+    "reports.advisor.desc": "Each send starts a new AI conversation that uses the /db-report-advisor skill on the selected connection.",
+    "reports.advisor.connection": "Target connection",
+    "reports.advisor.tables": "Tables to analyze (optional)",
+    "reports.advisor.tablesHelp": "Leave empty to let the AI choose; select tables from the database to scope the recommendations (up to {max}).",
+    "reports.advisor.tablesLoading": "Loading tables\u2026",
+    "reports.advisor.tablesEmpty": "No user tables found in this database.",
+    "reports.advisor.tablesError": "Failed to load tables: {message} (you can still send and let the AI choose).",
+    "reports.advisor.tablesSearch": "Search tables\u2026",
+    "reports.advisor.tablesNoMatch": "No matching tables.",
+    "reports.advisor.tablesTruncated": "Many tables found; showing the first {count}. Use the search to filter.",
+    "reports.advisor.tablesSelected": "{count} selected",
+    "reports.advisor.tablesClear": "Clear",
+    "reports.advisor.superTableHint": 'This connection is bound to super table "{name}"; the AI will recommend reports from it.',
+    "reports.advisor.note": "Extra instructions (optional)",
+    "reports.advisor.notePlaceholder": "e.g. focus on voltage trends and alarms",
+    "reports.advisor.send": "Send to AI conversation",
+    "reports.advisor.sending": "Sending\u2026",
+    "reports.advisor.prompt": '/{skill} Please recommend suitable reports for the Database Studio connection "{name}" (id {connectionId}, {kind}, database {database}), and explain why each recommendation fits.',
+    "reports.advisor.promptTables": "Scope the analysis and recommendations to these tables: {tables}.",
+    "reports.advisor.tablesSeparator": ", ",
+    "reports.advisor.promptNote": "Extra requirements: {note}",
+    "reports.advisor.sent": 'Sent the suggestion request in a new AI conversation for "{name}"; open that conversation if it did not switch automatically.',
+    "reports.advisor.noSession": "No AI conversation session is open. Open or start a session, then try again.",
+    "reports.advisor.detail": "(details: {detail})",
+    "reports.advisor.unavailable": "This host cannot send conversation messages from the page; type /db-report-advisor in the AI conversation instead.",
+    "reports.advisor.failed": "Sending failed: {message}",
     "reports.searchPlaceholder": "Search name, description, or SQL\u2026",
     "reports.filter.allConnections": "All connections",
     "reports.filter.allChartTypes": "All chart types",
@@ -1076,6 +1512,18 @@
     "reports.previewMeta": "{rows} rows \xB7 {ms} ms",
     "reports.previewTruncated": "Only the first {rows} rows are shown.",
     "reports.previewStale": "The SQL changed. This is the previous preview; run it again.",
+    "reports.suggestions.title": "AI suggestions (pending)",
+    "reports.suggestions.help": "Reports suggested by the AI from the table structure and data profile; real chart previews are rendered from live query results and nothing is saved until you confirm.",
+    "reports.suggestions.accept": "Save as report",
+    "reports.suggestions.dismiss": "Dismiss",
+    "reports.suggestions.clear": "Dismiss all",
+    "reports.suggestions.clearConfirm": "Dismiss all {count} AI suggestions?",
+    "reports.suggestions.previewing": "Loading chart\u2026",
+    "reports.suggestions.previewError": "Could not load the chart preview: {message}",
+    "reports.suggestions.pendingTag": "Pending",
+    "reports.suggestions.accepted": 'Saved "{name}" as a report.',
+    "reports.suggestions.dismissed": "Suggestion dismissed.",
+    "reports.suggestions.cleared": "Dismissed {count} AI suggestions.",
     "reports.save": "Save report",
     "reports.savedMessage": 'Report "{name}" was saved.',
     "reports.deletedMessage": "Report deleted.",
@@ -1164,6 +1612,44 @@
     "dash.unsaved": "Unsaved",
     "dash.savedMessage": 'Dashboard "{name}" was saved.',
     "dash.deletedMessage": "Dashboard deleted.",
+    "dash.advisor.action": "AI dashboard suggestions",
+    "dash.advisor.hint": "Ask the AI to pick saved reports and arrange a dashboard layout, with reasons for the grouping.",
+    "dash.advisor.title": "Ask the AI for dashboard suggestions",
+    "dash.advisor.desc": "Each send starts a new AI conversation that uses the /db-dashboard-advisor skill to suggest dashboards from saved reports.",
+    "dash.advisor.reports": "Reports to use (optional)",
+    "dash.advisor.reportsHelp": "Leave empty to let the AI pick from saved reports; select reports to scope the request (up to {max}).",
+    "dash.advisor.reportsSelected": "{count} selected",
+    "dash.advisor.reportsClear": "Clear",
+    "dash.advisor.reportsSearch": "Search report names\u2026",
+    "dash.advisor.reportsNoMatch": "No matching reports.",
+    "dash.advisor.noReports": "No saved reports yet. Generate or save reports on the Reports tab first, then ask the AI for dashboard suggestions.",
+    "dash.advisor.note": "Extra instructions (optional)",
+    "dash.advisor.notePlaceholder": "e.g. a workshop overview wall that refreshes live",
+    "dash.advisor.send": "Send to AI conversation",
+    "dash.advisor.sending": "Sending\u2026",
+    "dash.advisor.prompt": "/{skill} Please recommend a dashboard plan from the reports saved in Database Studio, including the name, theme, refresh interval, widget list and layout reasons.",
+    "dash.advisor.promptReports": "Use only these reports: {reports}.",
+    "dash.advisor.reportsSeparator": ", ",
+    "dash.advisor.promptNote": "Extra requirements: {note}",
+    "dash.advisor.sent": "Sent the dashboard suggestion request in a new AI conversation; open that conversation if it did not switch automatically.",
+    "dash.advisor.noSession": "No AI conversation session is open. Open or start a session, then try again.",
+    "dash.advisor.detail": "(details: {detail})",
+    "dash.advisor.unavailable": "This host cannot send conversation messages from the page; type /db-dashboard-advisor in the AI conversation instead.",
+    "dash.advisor.failed": "Sending failed: {message}",
+    "dash.suggestions.title": "AI dashboard suggestions (pending)",
+    "dash.suggestions.help": "Dashboard plans arranged by the AI from saved reports; every report runs here for a live preview and nothing is saved until you confirm.",
+    "dash.suggestions.accept": "Save as dashboard",
+    "dash.suggestions.dismiss": "Dismiss",
+    "dash.suggestions.clear": "Dismiss all",
+    "dash.suggestions.clearConfirm": "Dismiss all {count} AI dashboard suggestions?",
+    "dash.suggestions.pendingTag": "Pending",
+    "dash.suggestions.widgetCount": "{count} widgets",
+    "dash.suggestions.noRefresh": "No auto-refresh",
+    "dash.suggestions.refreshInterval": "Auto-refresh: {interval}",
+    "dash.suggestions.previewAria": "Dashboard preview",
+    "dash.suggestions.accepted": 'Saved "{name}" as a dashboard.',
+    "dash.suggestions.dismissed": "Dashboard suggestion dismissed.",
+    "dash.suggestions.cleared": "Dismissed {count} AI dashboard suggestions.",
     "dash.createdMessage": 'Created dashboard "{name}". You can start editing it now.',
     "dash.validation.name": "Enter a dashboard name.",
     "dash.unsavedConfirm": "Discard the unsaved dashboard changes?",
@@ -1350,6 +1836,7 @@
     database: ["M3 4.2c0-1 2.2-1.7 5-1.7s5 .7 5 1.7-2.2 1.7-5 1.7-5-.7-5-1.7Z", "M3 4.2v3.4c0 1 2.2 1.7 5 1.7s5-.7 5-1.7V4.2", "M3 7.6V11c0 1 2.2 1.7 5 1.7s5-.7 5-1.7V7.6"],
     cube: ["M8 2.2 13.5 5.3v5.4L8 13.8 2.5 10.7V5.3L8 2.2Z", "M2.5 5.3 8 8.4l5.5-3.1", "M8 8.4v5.4"],
     chart: ["M2.5 12.5h11", "M3.5 10l2.8-3 2.4 2 3.8-4.8"],
+    spark: ["M8 2l1.6 4.4L14 8l-4.4 1.6L8 14l-1.6-4.4L2 8l4.4-1.6L8 2Z"],
     dashboard: ["M2.5 2.5h4.3v4.3H2.5zM9.2 2.5h4.3v7.2H9.2zM2.5 9.2h4.3v4.3H2.5zM9.2 12h4.3v1.5H9.2z"],
     lock: ["M5 7V5a3 3 0 0 1 6 0v2", "M4 7h8v6H4z"],
     chevron: ["M4 6l4 4 4-4"],
@@ -1977,7 +2464,7 @@
           h(Icon, { name: "plus", size: 14 }),
           T(t, "conn.emptyCta")
         )
-      }) : h("div", { className: "tsCardGrid" }, connections.map((connection) => {
+      }) : h("div", { className: "tsCardGrid tsConnectionGrid" }, connections.map((connection) => {
         const isTd = connection.kind === "tdengine";
         const state = tests[connection.id];
         return h(
@@ -5546,6 +6033,10 @@ ${formatValue(value)}`;
     return h(view.component, view.props);
   }
 
+  // shared/report-advisor.js
+  var REPORT_ADVISOR_SKILL_NAME = "db-report-advisor";
+  var REPORT_ADVISOR_MAX_TABLES = 8;
+
   // src/client/report-logic.js
   var SINGLE_VALUE_CHART_TYPES = Object.freeze([
     "stat",
@@ -5559,6 +6050,35 @@ ${formatValue(value)}`;
   ]);
   function chartTypeLabel(t, type) {
     return T(t, `chart.${type}`);
+  }
+  function advisorTableScope(tables) {
+    if (!Array.isArray(tables)) return [];
+    const seen = /* @__PURE__ */ new Set();
+    const scope = [];
+    for (const table of tables) {
+      if (typeof table !== "string") continue;
+      const name = table.trim();
+      if (name === "" || seen.has(name)) continue;
+      seen.add(name);
+      scope.push(name);
+      if (scope.length >= REPORT_ADVISOR_MAX_TABLES) break;
+    }
+    return scope;
+  }
+  function advisorPrompt(connection, tables, note, t) {
+    const kind = connection?.kind ? T(t, `conn.kind.${connection.kind}`) : "";
+    const base = T(t, "reports.advisor.prompt", {
+      skill: REPORT_ADVISOR_SKILL_NAME,
+      name: connection?.name || "",
+      connectionId: connection?.id || "",
+      kind,
+      database: connection?.database || ""
+    });
+    const scope = advisorTableScope(tables);
+    const scoped = scope.length > 0 ? ` ${T(t, "reports.advisor.promptTables", { tables: scope.join(T(t, "reports.advisor.tablesSeparator")) })}` : "";
+    const trimmed = typeof note === "string" ? note.trim() : "";
+    const noted = trimmed ? ` ${T(t, "reports.advisor.promptNote", { note: trimmed })}` : "";
+    return `${base}${scoped}${noted}`;
   }
   function newReportDraft(connections) {
     return {
@@ -5825,6 +6345,175 @@ ${formatValue(value)}`;
     ]);
   }
 
+  // src/client/report-suggestions.js
+  function SuggestionPreview({ suggestion, t }) {
+    const [preview, setPreview] = useState({ loading: true, result: null, error: "" });
+    useEffect(() => {
+      let cancelled = false;
+      const controller = new AbortController();
+      setPreview({ loading: true, result: null, error: "" });
+      callApi(
+        RPC_ACTIONS.REPORTS_PREVIEW,
+        { connectionId: suggestion.connectionId, sql: suggestion.sql },
+        { signal: controller.signal }
+      ).then((result) => {
+        if (cancelled || controller.signal.aborted) return;
+        setPreview({ loading: false, result, error: "" });
+      }).catch((error) => {
+        if (cancelled || controller.signal.aborted || error && error.name === "AbortError") return;
+        setPreview({ loading: false, result: null, error: errorMessage(error) });
+      });
+      return () => {
+        cancelled = true;
+        controller.abort();
+      };
+    }, [suggestion.connectionId, suggestion.sql]);
+    if (preview.loading) {
+      return h(
+        "div",
+        { className: "tsSuggestionPreview ts-dataEmpty", role: "status" },
+        h(Spinner),
+        h("span", null, T(t, "reports.suggestions.previewing"))
+      );
+    }
+    if (preview.error) {
+      return h(
+        "div",
+        { className: "tsSuggestionPreview ts-dataEmpty" },
+        h(
+          "span",
+          { className: "tsDangerText" },
+          T(t, "reports.suggestions.previewError", { message: preview.error })
+        )
+      );
+    }
+    return h("div", { className: "tsSuggestionPreview" }, h(DataView, {
+      result: preview.result,
+      chartType: suggestion.chartType || "line",
+      xField: suggestion.xField || "",
+      yFields: Array.isArray(suggestion.yFields) ? suggestion.yFields : [],
+      gaugeMin: suggestion.gaugeMin,
+      gaugeMax: suggestion.gaugeMax,
+      gaugeWarn: suggestion.gaugeWarn,
+      gaugeDanger: suggestion.gaugeDanger,
+      unit: suggestion.unit || "",
+      seriesField: suggestion.seriesField || "",
+      severityField: suggestion.severityField || "",
+      messageField: suggestion.messageField || "",
+      stateField: suggestion.stateField || "",
+      histogramBins: suggestion.histogramBins,
+      t
+    }));
+  }
+  function ReportSuggestionCard({ suggestion, connection, t, busy, onAccept, onDismiss }) {
+    const chartType = suggestion.chartType || "line";
+    const description = suggestion.description || "";
+    return h(
+      "article",
+      { className: "tsCard tsReportCard tsSuggestionCard", "data-chart-type": chartType },
+      h(
+        "div",
+        { className: "tsReportHead" },
+        h(
+          "div",
+          { className: "tsReportLead" },
+          h("div", { className: "tsReportGlyph", "aria-hidden": true }, h(ReportTypeGlyph, { type: chartType })),
+          h(
+            "div",
+            { className: "tsReportHeading" },
+            h(
+              "div",
+              { className: "tsCardTitleRow" },
+              h("h3", { className: "tsCardTitle tsReportTitle", title: suggestion.name }, suggestion.name),
+              h("span", { className: "tsBadge tsReportBadge" }, chartTypeLabel(t, chartType))
+            ),
+            description ? h("p", { className: "tsReportDesc", title: description }, description) : null
+          )
+        ),
+        h(
+          "div",
+          { className: "tsCardActions tsReportActions" },
+          h("button", {
+            type: "button",
+            className: "ts-btn ts-btnPrimary ts-btnSmall",
+            disabled: busy,
+            onClick: () => onAccept(suggestion)
+          }, h(Icon, { name: "check", size: 13 }), T(t, "reports.suggestions.accept")),
+          h("button", {
+            type: "button",
+            className: "ts-btn ts-btnSmall",
+            disabled: busy,
+            onClick: () => onDismiss(suggestion)
+          }, T(t, "reports.suggestions.dismiss"))
+        )
+      ),
+      h(
+        "div",
+        { className: "tsReportMeta" },
+        h(
+          "span",
+          { className: cx("tsReportSource", !connection && "tsDangerText") },
+          h(Icon, { name: "database", size: 13 }),
+          h("span", { className: "tsConnectionName" }, connection ? connection.name : T(t, "reports.connectionMissing"))
+        ),
+        h("span", { className: "tsDot", "aria-hidden": true }, "\xB7"),
+        h("span", { className: "tsReportDb" }, connection ? connection.database : "\u2014"),
+        h("span", { className: "tsBadge tsSuggestionTag" }, T(t, "reports.suggestions.pendingTag"))
+      ),
+      h(SuggestionPreview, { suggestion, t }),
+      h(
+        "div",
+        { className: "tsSqlBlock" },
+        h(
+          "div",
+          { className: "tsSqlBlockHead" },
+          h(Icon, { name: "lock", size: 11 }),
+          h("span", null, T(t, "reports.sqlReadOnly")),
+          h("span", { className: "tsSqlBlockType", "aria-hidden": true }, "SQL")
+        ),
+        h("pre", { className: "tsSqlSnippet", tabIndex: 0, title: suggestion.sql }, suggestion.sql)
+      )
+    );
+  }
+  function ReportSuggestionsSection({ suggestions, connectionById, t, busy, onAccept, onDismiss, onClear }) {
+    if (!Array.isArray(suggestions) || suggestions.length === 0) return null;
+    return h(
+      "section",
+      { className: "tsSuggestionSection", "aria-label": T(t, "reports.suggestions.title") },
+      h(
+        "div",
+        { className: "tsSuggestionHead" },
+        h(
+          "div",
+          { className: "tsSuggestionHeading" },
+          h(
+            "h3",
+            { className: "tsSuggestionTitle" },
+            h(Icon, { name: "spark", size: 15 }),
+            T(t, "reports.suggestions.title"),
+            h("span", { className: "tsBadge tsSuggestionCount" }, suggestions.length)
+          ),
+          h("p", { className: "tsSuggestionHelp" }, T(t, "reports.suggestions.help"))
+        ),
+        h("button", {
+          type: "button",
+          className: "ts-btn ts-btnSmall",
+          onClick: onClear,
+          disabled: busy
+        }, h(Icon, { name: "trash", size: 13 }), T(t, "reports.suggestions.clear"))
+      ),
+      h("div", { className: "tsCardGrid tsReportGrid tsSuggestionGrid" }, suggestions.map((suggestion) => h(ReportSuggestionCard, {
+        key: suggestion.id,
+        suggestion,
+        connection: connectionById.get(suggestion.connectionId),
+        t,
+        busy,
+        onAccept,
+        onDismiss
+      })))
+    );
+  }
+
   // shared/chart-types.js
   var definitions = {
     line: { defaultSize: { w: 6, h: 4 }, minHeight: 4, options: ["fields"] },
@@ -5867,10 +6556,12 @@ ${formatValue(value)}`;
   }
 
   // src/client/reports.js
+  var EMPTY_ADVISOR_TABLES = { loading: false, error: "", tables: [], tableCount: 0, truncated: false };
   function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab }) {
     const connections = data.connections;
     const reports = data.reports;
     const dashboards = data.dashboards;
+    const suggestions = Array.isArray(data.suggestions) ? data.suggestions : [];
     const connectionById = useMemo(() => new Map(connections.map((connection) => [connection.id, connection])), [connections]);
     const [editor, setEditor] = useState(null);
     const baselineRef = useRef("");
@@ -5885,7 +6576,18 @@ ${formatValue(value)}`;
     const [error, setError] = useState("");
     const [listError, setListError] = useState("");
     const [flash, setFlash] = useState("");
+    const [advisorOpen, setAdvisorOpen] = useState(false);
+    const [advisorConnectionId, setAdvisorConnectionId] = useState("");
+    const [advisorTables, setAdvisorTables] = useState([]);
+    const [advisorTablesState, setAdvisorTablesState] = useState(EMPTY_ADVISOR_TABLES);
+    const [advisorTableSearch, setAdvisorTableSearch] = useState("");
+    const [advisorNote, setAdvisorNote] = useState("");
+    const [advisorSending, setAdvisorSending] = useState(false);
+    const [advisorError, setAdvisorError] = useState("");
+    const advisorTablesSeqRef = useRef(0);
+    const advisorTablesAbortRef = useRef(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+    const [suggestionBusy, setSuggestionBusy] = useState(false);
     const [refreshing, setRefreshing] = useState(false);
     const [search, setSearch] = useState("");
     const [filterConnectionId, setFilterConnectionId] = useState("");
@@ -5912,6 +6614,7 @@ ${formatValue(value)}`;
     }, [flash]);
     useEffect(() => () => {
       if (previewAbortRef.current) previewAbortRef.current.abort();
+      if (advisorTablesAbortRef.current) advisorTablesAbortRef.current.abort();
     }, []);
     const resetPreview = () => {
       if (previewAbortRef.current) {
@@ -6052,6 +6755,159 @@ ${formatValue(value)}`;
         setListError(errorMessage(err));
       } finally {
         setRefreshing(false);
+      }
+    };
+    const acceptSuggestion = async (suggestion) => {
+      if (suggestionBusy) return;
+      setSuggestionBusy(true);
+      setListError("");
+      setFlash("");
+      try {
+        const saved = await callApi(RPC_ACTIONS.SUGGESTIONS_ACCEPT, { id: suggestion.id });
+        await onRefresh().catch(() => {
+        });
+        setFlash(T(t, "reports.suggestions.accepted", { name: saved ? saved.name : suggestion.name }));
+      } catch (err) {
+        setListError(errorMessage(err));
+      } finally {
+        setSuggestionBusy(false);
+      }
+    };
+    const dismissSuggestion = async (suggestion) => {
+      if (suggestionBusy) return;
+      setSuggestionBusy(true);
+      setListError("");
+      setFlash("");
+      try {
+        await callApi(RPC_ACTIONS.SUGGESTIONS_DISMISS, { id: suggestion.id });
+        await onRefresh().catch(() => {
+        });
+        setFlash(T(t, "reports.suggestions.dismissed"));
+      } catch (err) {
+        setListError(errorMessage(err));
+      } finally {
+        setSuggestionBusy(false);
+      }
+    };
+    const clearSuggestions = async () => {
+      if (suggestionBusy) return;
+      if (!confirmDialog(T(t, "reports.suggestions.clearConfirm", { count: suggestions.length }))) return;
+      setSuggestionBusy(true);
+      setListError("");
+      setFlash("");
+      try {
+        const result = await callApi(RPC_ACTIONS.SUGGESTIONS_CLEAR, {});
+        await onRefresh().catch(() => {
+        });
+        setFlash(T(t, "reports.suggestions.cleared", { count: result ? result.removed : suggestions.length }));
+      } catch (err) {
+        setListError(errorMessage(err));
+      } finally {
+        setSuggestionBusy(false);
+      }
+    };
+    const cancelAdvisorTables = () => {
+      if (advisorTablesAbortRef.current) {
+        advisorTablesAbortRef.current.abort();
+        advisorTablesAbortRef.current = null;
+      }
+      advisorTablesSeqRef.current += 1;
+    };
+    const resetAdvisorTables = () => {
+      cancelAdvisorTables();
+      setAdvisorTables([]);
+      setAdvisorTablesState(EMPTY_ADVISOR_TABLES);
+      setAdvisorTableSearch("");
+    };
+    const loadAdvisorTables = (connectionId) => {
+      cancelAdvisorTables();
+      const seq = advisorTablesSeqRef.current;
+      const connection = connectionById.get(connectionId);
+      setAdvisorTables([]);
+      setAdvisorTableSearch("");
+      if (!connection || connection.kind === "tdengine") {
+        setAdvisorTablesState(EMPTY_ADVISOR_TABLES);
+        return;
+      }
+      const controller = new AbortController();
+      advisorTablesAbortRef.current = controller;
+      setAdvisorTablesState({ ...EMPTY_ADVISOR_TABLES, loading: true });
+      callApi(RPC_ACTIONS.CONNECTIONS_TABLES, { connectionId }, { signal: controller.signal }).then((result) => {
+        if (seq !== advisorTablesSeqRef.current || controller.signal.aborted) return;
+        const tables = Array.isArray(result && result.tables) ? result.tables.filter((name) => typeof name === "string" && name !== "") : [];
+        const tableCount = result && Number.isFinite(result.tableCount) ? result.tableCount : tables.length;
+        setAdvisorTablesState({
+          loading: false,
+          error: "",
+          tables,
+          tableCount,
+          truncated: Boolean(result && result.truncated)
+        });
+      }).catch((err) => {
+        if (seq !== advisorTablesSeqRef.current || controller.signal.aborted || err && err.name === "AbortError") return;
+        setAdvisorTablesState({ ...EMPTY_ADVISOR_TABLES, error: errorMessage(err) });
+      }).finally(() => {
+        if (seq === advisorTablesSeqRef.current && advisorTablesAbortRef.current === controller) {
+          advisorTablesAbortRef.current = null;
+        }
+      });
+    };
+    const changeAdvisorConnection = (connectionId) => {
+      setAdvisorConnectionId(connectionId);
+      setAdvisorError("");
+      loadAdvisorTables(connectionId);
+    };
+    const toggleAdvisorTable = (name) => {
+      setAdvisorTables((previous) => {
+        if (previous.includes(name)) return previous.filter((item) => item !== name);
+        if (previous.length >= REPORT_ADVISOR_MAX_TABLES) return previous;
+        return [...previous, name];
+      });
+    };
+    const openAdvisor = () => {
+      const connectionId = filterConnectionId || (connections[0] ? connections[0].id : "");
+      setAdvisorConnectionId(connectionId);
+      setAdvisorNote("");
+      setAdvisorError("");
+      setFlash("");
+      setListError("");
+      setAdvisorOpen(true);
+      loadAdvisorTables(connectionId);
+    };
+    const closeAdvisor = () => {
+      if (advisorSending) return;
+      setAdvisorOpen(false);
+      setAdvisorError("");
+      resetAdvisorTables();
+    };
+    const submitAdvisor = async (event) => {
+      if (event && event.preventDefault) event.preventDefault();
+      if (advisorSending) return;
+      const connection = connectionById.get(advisorConnectionId) || connections[0];
+      if (!connection) {
+        setAdvisorError(T(t, "reports.emptyNoConn"));
+        return;
+      }
+      setAdvisorSending(true);
+      setAdvisorError("");
+      const tableScope = connection.kind === "tdengine" ? [] : advisorTableScope(advisorTables);
+      try {
+        const result = await sendPromptToCurrentSession(advisorPrompt(connection, tableScope, advisorNote, t));
+        if (result.ok) {
+          setAdvisorOpen(false);
+          setAdvisorNote("");
+          resetAdvisorTables();
+          setFlash(T(t, "reports.advisor.sent", { name: connection.name }));
+        } else if (result.reason === "no-session") {
+          const detail = typeof result.detail === "string" && result.detail !== "" ? ` ${T(t, "reports.advisor.detail", { detail: result.detail })}` : "";
+          setAdvisorError(`${T(t, "reports.advisor.noSession")}${detail}`);
+        } else if (result.reason === "failed") {
+          setAdvisorError(T(t, "reports.advisor.failed", { message: result.message || "" }));
+        } else {
+          setAdvisorError(T(t, "reports.advisor.unavailable"));
+        }
+      } finally {
+        setAdvisorSending(false);
       }
     };
     if (editor) {
@@ -6622,6 +7478,68 @@ ${formatValue(value)}`;
         )
       );
     }
+    const advisorConnection = connectionById.get(advisorConnectionId) || null;
+    const advisorIsTdengine = advisorConnection ? advisorConnection.kind === "tdengine" : false;
+    const advisorTableQuery = advisorTableSearch.trim().toLowerCase();
+    const visibleAdvisorTables = advisorTableQuery === "" ? advisorTablesState.tables : advisorTablesState.tables.filter((name) => name.toLowerCase().includes(advisorTableQuery));
+    const advisorTableLimitReached = advisorTables.length >= REPORT_ADVISOR_MAX_TABLES;
+    const advisorTablePicker = advisorIsTdengine ? advisorConnection && advisorConnection.superTable ? h("p", { className: "ts-help" }, T(t, "reports.advisor.superTableHint", { name: advisorConnection.superTable })) : null : h(
+      "div",
+      { className: "tsAdvisorTables" },
+      h(
+        "div",
+        { className: "tsAdvisorTablesHead" },
+        h("div", { className: "ts-label" }, T(t, "reports.advisor.tables")),
+        advisorTables.length > 0 ? h("span", { className: "tsAdvisorTablesCount" }, T(t, "reports.advisor.tablesSelected", { count: advisorTables.length })) : null,
+        advisorTables.length > 0 ? h("button", {
+          type: "button",
+          className: "ts-btn ts-btnSmall",
+          onClick: () => setAdvisorTables([]),
+          disabled: advisorSending
+        }, T(t, "reports.advisor.tablesClear")) : null
+      ),
+      h("p", { className: "ts-help" }, T(t, "reports.advisor.tablesHelp", { max: REPORT_ADVISOR_MAX_TABLES })),
+      advisorTablesState.loading ? h(
+        "div",
+        { className: "tsAdvisorTablesState", role: "status" },
+        h(Spinner),
+        h("span", null, T(t, "reports.advisor.tablesLoading"))
+      ) : advisorTablesState.error ? h("p", { className: "ts-help tsDangerText" }, T(t, "reports.advisor.tablesError", { message: advisorTablesState.error })) : advisorTablesState.tables.length === 0 ? h("p", { className: "ts-help" }, T(t, "reports.advisor.tablesEmpty")) : [
+        advisorTablesState.tables.length > REPORT_ADVISOR_MAX_TABLES ? h("input", {
+          key: "search",
+          type: "search",
+          className: "ts-input tsAdvisorTablesSearch",
+          value: advisorTableSearch,
+          disabled: advisorSending,
+          placeholder: T(t, "reports.advisor.tablesSearch"),
+          "aria-label": T(t, "reports.advisor.tablesSearch"),
+          onChange: (event) => setAdvisorTableSearch(event.target.value)
+        }) : null,
+        h(
+          "div",
+          {
+            key: "grid",
+            className: "ts-checkGrid tsAdvisorTablesGrid",
+            role: "group",
+            "aria-label": T(t, "reports.advisor.tables")
+          },
+          visibleAdvisorTables.length === 0 ? h("p", { className: "ts-help" }, T(t, "reports.advisor.tablesNoMatch")) : visibleAdvisorTables.map((name) => {
+            const checked = advisorTables.includes(name);
+            const disabled = advisorSending || !checked && advisorTableLimitReached;
+            return h(
+              "label",
+              {
+                key: name,
+                className: cx("ts-checkPill", checked && "ts-checkPillOn", !checked && advisorTableLimitReached && "ts-checkPillDisabled")
+              },
+              h("input", { type: "checkbox", checked, disabled, onChange: () => toggleAdvisorTable(name) }),
+              h("span", null, name)
+            );
+          })
+        ),
+        advisorTablesState.truncated ? h("p", { key: "truncated", className: "ts-help" }, T(t, "reports.advisor.tablesTruncated", { count: advisorTablesState.tableCount })) : null
+      ]
+    );
     return h(
       "section",
       { className: "tsSection" },
@@ -6637,6 +7555,14 @@ ${formatValue(value)}`;
         h(
           "div",
           { className: "tsHeadActions" },
+          h("button", {
+            type: "button",
+            className: "ts-btn",
+            onClick: openAdvisor,
+            disabled: connections.length === 0 || advisorSending,
+            title: T(t, "reports.advisor.hint"),
+            "aria-expanded": advisorOpen
+          }, h(Icon, { name: "spark", size: 14 }), T(t, "reports.advisor.action")),
           h(
             "button",
             { type: "button", className: "ts-btn", onClick: refreshList, disabled: refreshing },
@@ -6653,6 +7579,79 @@ ${formatValue(value)}`;
       ),
       flash ? h(Banner, { variant: "success", onClose: () => setFlash(""), closeLabel: T(t, "common.close") }, flash) : null,
       listError ? h(Banner, { variant: "error", onClose: () => setListError(""), closeLabel: T(t, "common.close") }, listError) : null,
+      advisorOpen ? h(
+        "form",
+        { className: "tsAdvisorBar", onSubmit: submitAdvisor },
+        h(
+          "div",
+          { className: "tsAdvisorHead" },
+          h("strong", null, T(t, "reports.advisor.title")),
+          h("span", { className: "ts-help" }, T(t, "reports.advisor.desc"))
+        ),
+        advisorError ? h(Banner, { variant: "error", onClose: () => setAdvisorError(""), closeLabel: T(t, "common.close") }, advisorError) : null,
+        h(
+          "div",
+          { className: "tsAdvisorFields" },
+          h(
+            Field,
+            { label: T(t, "reports.advisor.connection"), htmlFor: "ts-advisor-connection" },
+            h(
+              "select",
+              {
+                id: "ts-advisor-connection",
+                className: "ts-input ts-select",
+                value: advisorConnectionId,
+                disabled: advisorSending,
+                onChange: (event) => changeAdvisorConnection(event.target.value)
+              },
+              connections.map((connection) => h(
+                "option",
+                { key: connection.id, value: connection.id },
+                `${connection.name} \xB7 ${T(t, connection.kind === "tdengine" ? "conn.kind.tdengine" : "conn.kind.influxdb3")} \xB7 ${connection.database}`
+              ))
+            )
+          ),
+          h(
+            Field,
+            { label: T(t, "reports.advisor.note"), htmlFor: "ts-advisor-note" },
+            h("input", {
+              id: "ts-advisor-note",
+              className: "ts-input",
+              type: "text",
+              value: advisorNote,
+              maxLength: 200,
+              disabled: advisorSending,
+              placeholder: T(t, "reports.advisor.notePlaceholder"),
+              onChange: (event) => setAdvisorNote(event.target.value)
+            })
+          )
+        ),
+        advisorTablePicker,
+        h(
+          "div",
+          { className: "tsAdvisorActions" },
+          h(
+            "button",
+            { type: "button", className: "ts-btn", onClick: closeAdvisor, disabled: advisorSending },
+            T(t, "cancel")
+          ),
+          h(
+            "button",
+            { type: "submit", className: "ts-btn ts-btnPrimary", disabled: advisorSending },
+            advisorSending ? h(Spinner) : h(Icon, { name: "spark", size: 14 }),
+            T(t, advisorSending ? "reports.advisor.sending" : "reports.advisor.send")
+          )
+        )
+      ) : null,
+      h(ReportSuggestionsSection, {
+        suggestions,
+        connectionById,
+        t,
+        busy: suggestionBusy,
+        onAccept: acceptSuggestion,
+        onDismiss: dismissSuggestion,
+        onClear: clearSuggestions
+      }),
       connections.length > 0 && reports.length > 0 ? h(
         "div",
         { className: "tsFilterBar", role: "search" },
@@ -6971,6 +7970,10 @@ ${formatValue(value)}`;
     return sortWidgetsByPosition(widgets.map((widget) => widget.id === id ? { ...widget, x: placement.x, y: placement.y } : widget));
   }
 
+  // shared/dashboard-advisor.js
+  var DASHBOARD_ADVISOR_SKILL_NAME = "db-dashboard-advisor";
+  var DASHBOARD_ADVISOR_MAX_REPORTS = 12;
+
   // src/client/dashboard-logic.js
   function cloneDashboard(dashboard) {
     return JSON.parse(JSON.stringify(dashboard));
@@ -7031,6 +8034,32 @@ ${formatValue(value)}`;
   function newWidgetForReport(report) {
     const { w, h: h2 } = clampWidgetDimensions(void 0, void 0, report.chartType);
     return { id: newWidgetId(), reportId: report.id, x: 0, y: 0, w, h: h2 };
+  }
+  function advisorReportScope(reportIds) {
+    if (!Array.isArray(reportIds)) return [];
+    const seen = /* @__PURE__ */ new Set();
+    const scope = [];
+    for (const value of reportIds) {
+      if (typeof value !== "string") continue;
+      const id = value.trim();
+      if (id === "" || seen.has(id)) continue;
+      seen.add(id);
+      scope.push(id);
+      if (scope.length >= DASHBOARD_ADVISOR_MAX_REPORTS) break;
+    }
+    return scope;
+  }
+  function dashboardAdvisorPrompt(reports, reportIds, note, t) {
+    const base = T(t, "dash.advisor.prompt", { skill: DASHBOARD_ADVISOR_SKILL_NAME });
+    const byId = new Map((Array.isArray(reports) ? reports : []).map((report) => [report.id, report]));
+    const scope = advisorReportScope(reportIds).map((id) => {
+      const report = byId.get(id);
+      return report ? `\u300C${report.name}\u300D(id ${id})` : id;
+    });
+    const scoped = scope.length > 0 ? ` ${T(t, "dash.advisor.promptReports", { reports: scope.join(T(t, "dash.advisor.reportsSeparator")) })}` : "";
+    const trimmed = typeof note === "string" ? note.trim() : "";
+    const noted = trimmed ? ` ${T(t, "dash.advisor.promptNote", { note: trimmed })}` : "";
+    return `${base}${scoped}${noted}`;
   }
 
   // src/client/dashboard-widget.js
@@ -7332,6 +8361,151 @@ ${formatValue(value)}`;
     );
   }
 
+  // src/client/dashboard-suggestions.js
+  function suggestionThemeLabel(t, theme) {
+    if (theme === "classic" || !theme) return T(t, "dash.themeClassic");
+    if (theme === "custom") return T(t, "dash.themeCustom");
+    if (DASHBOARD_COCKPIT_LABEL_KEYS[theme]) return T(t, DASHBOARD_COCKPIT_LABEL_KEYS[theme]);
+    if (["sea", "forest", "amber", "violet"].includes(theme)) return T(t, `dash.themePreset.${theme}`);
+    return theme;
+  }
+  function SuggestionWidgetPreview({ widget, report, t, theme }) {
+    const span = Math.max(3, Math.min(12, Number(widget.w) || 6));
+    if (!report) {
+      return h("div", {
+        className: "tsDashSuggestWidget tsWidgetMissing",
+        style: { gridColumn: `span ${span}` }
+      }, h(
+        "div",
+        { className: "tsDashSuggestWidgetHead" },
+        h("span", { className: "tsDashSuggestWidgetTitle tsDangerText" }, T(t, "dash.widgetMissingReport"))
+      ));
+    }
+    const chartType = report.chartType || "line";
+    return h(
+      "div",
+      {
+        className: "tsDashSuggestWidget",
+        "data-chart-type": chartType,
+        style: { gridColumn: `span ${span}` }
+      },
+      h(
+        "div",
+        { className: "tsDashSuggestWidgetHead" },
+        h("span", { className: "tsDashSuggestWidgetTitle", title: report.name }, report.name),
+        h("span", { className: "tsBadge" }, chartTypeLabel(t, chartType))
+      ),
+      h(
+        "div",
+        { className: "tsDashSuggestWidgetBody" },
+        h(WidgetData, { report, refreshNonce: 0, refreshIntervalMs: 0, t, theme })
+      )
+    );
+  }
+  function DashboardSuggestionCard({ suggestion, reportById, t, busy, onAccept, onDismiss }) {
+    const widgets = sortWidgetsByPosition(Array.isArray(suggestion.widgets) ? suggestion.widgets : []);
+    const theme = suggestion.theme || "classic";
+    const refreshSeconds = normalizeDashboardRefreshInterval(suggestion.refreshIntervalSec);
+    const description = suggestion.description || "";
+    return h(
+      "article",
+      { className: "tsCard tsReportCard tsSuggestionCard tsDashSuggestionCard", "data-chart-type": theme },
+      h(
+        "div",
+        { className: "tsReportHead" },
+        h(
+          "div",
+          { className: "tsReportLead" },
+          h("div", { className: "tsReportGlyph", "aria-hidden": true }, h(Icon, { name: "dashboard", size: 18 })),
+          h(
+            "div",
+            { className: "tsReportHeading" },
+            h(
+              "div",
+              { className: "tsCardTitleRow" },
+              h("h3", { className: "tsCardTitle tsReportTitle", title: suggestion.name }, suggestion.name),
+              h("span", { className: "tsBadge tsReportBadge" }, suggestionThemeLabel(t, theme))
+            ),
+            description ? h("p", { className: "tsReportDesc", title: description }, description) : null
+          )
+        ),
+        h(
+          "div",
+          { className: "tsCardActions tsReportActions" },
+          h("button", {
+            type: "button",
+            className: "ts-btn ts-btnPrimary ts-btnSmall",
+            disabled: busy,
+            onClick: () => onAccept(suggestion)
+          }, h(Icon, { name: "check", size: 13 }), T(t, "dash.suggestions.accept")),
+          h("button", {
+            type: "button",
+            className: "ts-btn ts-btnSmall",
+            disabled: busy,
+            onClick: () => onDismiss(suggestion)
+          }, T(t, "dash.suggestions.dismiss"))
+        )
+      ),
+      h(
+        "div",
+        { className: "tsReportMeta" },
+        h("span", { className: "tsReportDb" }, T(t, "dash.suggestions.widgetCount", { count: widgets.length })),
+        h("span", { className: "tsDot", "aria-hidden": true }, "\xB7"),
+        h("span", { className: "tsReportDb" }, refreshSeconds > 0 ? T(t, "dash.suggestions.refreshInterval", { interval: dashboardRefreshLabel(t, refreshSeconds) }) : T(t, "dash.suggestions.noRefresh")),
+        h("span", { className: "tsBadge tsSuggestionTag" }, T(t, "dash.suggestions.pendingTag"))
+      ),
+      h(
+        "div",
+        { className: "tsDashSuggestPreview", "aria-label": T(t, "dash.suggestions.previewAria") },
+        widgets.map((widget) => h(SuggestionWidgetPreview, {
+          key: widget.id || widget.reportId,
+          widget,
+          report: reportById.get(widget.reportId),
+          t,
+          theme
+        }))
+      )
+    );
+  }
+  function DashboardSuggestionsSection({ suggestions, reportById, t, busy, onAccept, onDismiss, onClear }) {
+    if (!Array.isArray(suggestions) || suggestions.length === 0) return null;
+    return h(
+      "section",
+      { className: "tsSuggestionSection", "aria-label": T(t, "dash.suggestions.title") },
+      h(
+        "div",
+        { className: "tsSuggestionHead" },
+        h(
+          "div",
+          { className: "tsSuggestionHeading" },
+          h(
+            "h3",
+            { className: "tsSuggestionTitle" },
+            h(Icon, { name: "spark", size: 15 }),
+            T(t, "dash.suggestions.title"),
+            h("span", { className: "tsBadge tsSuggestionCount" }, suggestions.length)
+          ),
+          h("p", { className: "tsSuggestionHelp" }, T(t, "dash.suggestions.help"))
+        ),
+        h("button", {
+          type: "button",
+          className: "ts-btn ts-btnSmall",
+          onClick: onClear,
+          disabled: busy
+        }, h(Icon, { name: "trash", size: 13 }), T(t, "dash.suggestions.clear"))
+      ),
+      h("div", { className: "tsSuggestionList" }, suggestions.map((suggestion) => h(DashboardSuggestionCard, {
+        key: suggestion.id,
+        suggestion,
+        reportById,
+        t,
+        busy,
+        onAccept,
+        onDismiss
+      })))
+    );
+  }
+
   // src/client/dashboard.js
   function CockpitHero({ name, description, connections, t }) {
     const [now, setNow] = useState(() => /* @__PURE__ */ new Date());
@@ -7381,6 +8555,7 @@ ${formatValue(value)}`;
     const dashboards = data.dashboards;
     const reports = data.reports;
     const connections = data.connections;
+    const dashboardSuggestions = Array.isArray(data.dashboardSuggestions) ? data.dashboardSuggestions : [];
     const reportById = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports]);
     const connectionById = useMemo(() => new Map(connections.map((connection) => [connection.id, connection])), [connections]);
     const [paletteQuery, setPaletteQuery] = useState("");
@@ -7405,6 +8580,13 @@ ${formatValue(value)}`;
     const [dropTargetId, setDropTargetId] = useState(null);
     const [refreshNonce, setRefreshNonce] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
+    const [advisorOpen, setAdvisorOpen] = useState(false);
+    const [advisorReportIds, setAdvisorReportIds] = useState([]);
+    const [advisorReportSearch, setAdvisorReportSearch] = useState("");
+    const [advisorNote, setAdvisorNote] = useState("");
+    const [advisorSending, setAdvisorSending] = useState(false);
+    const [advisorError, setAdvisorError] = useState("");
+    const [suggestionBusy, setSuggestionBusy] = useState(false);
     const canvasRef = useRef(null);
     const pointerDragRef = useRef(null);
     const refreshInFlightRef = useRef(false);
@@ -7586,6 +8768,107 @@ ${formatValue(value)}`;
         setRefreshing(false);
       }
     };
+    const acceptDashboardSuggestion = async (suggestion) => {
+      if (suggestionBusy) return;
+      setSuggestionBusy(true);
+      setError("");
+      setFlash("");
+      try {
+        const saved = await callApi(RPC_ACTIONS.DASHBOARD_SUGGESTIONS_ACCEPT, { id: suggestion.id });
+        await onRefresh().catch(() => {
+        });
+        if (saved && saved.id) setSelectedId(saved.id);
+        setFlash(T(t, "dash.suggestions.accepted", { name: saved ? saved.name : suggestion.name }));
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setSuggestionBusy(false);
+      }
+    };
+    const dismissDashboardSuggestion = async (suggestion) => {
+      if (suggestionBusy) return;
+      setSuggestionBusy(true);
+      setError("");
+      setFlash("");
+      try {
+        await callApi(RPC_ACTIONS.DASHBOARD_SUGGESTIONS_DISMISS, { id: suggestion.id });
+        await onRefresh().catch(() => {
+        });
+        setFlash(T(t, "dash.suggestions.dismissed"));
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setSuggestionBusy(false);
+      }
+    };
+    const clearDashboardSuggestions = async () => {
+      if (suggestionBusy) return;
+      if (!confirmDialog(T(t, "dash.suggestions.clearConfirm", { count: dashboardSuggestions.length }))) return;
+      setSuggestionBusy(true);
+      setError("");
+      setFlash("");
+      try {
+        const result = await callApi(RPC_ACTIONS.DASHBOARD_SUGGESTIONS_CLEAR, {});
+        await onRefresh().catch(() => {
+        });
+        setFlash(T(t, "dash.suggestions.cleared", { count: result ? result.removed : dashboardSuggestions.length }));
+      } catch (err) {
+        setError(errorMessage(err));
+      } finally {
+        setSuggestionBusy(false);
+      }
+    };
+    const openAdvisor = () => {
+      setAdvisorOpen(true);
+      setAdvisorReportIds([]);
+      setAdvisorReportSearch("");
+      setAdvisorNote("");
+      setAdvisorError("");
+      setFlash("");
+      setError("");
+    };
+    const closeAdvisor = () => {
+      if (advisorSending) return;
+      setAdvisorOpen(false);
+      setAdvisorError("");
+    };
+    const toggleAdvisorReport = (reportId) => {
+      setAdvisorReportIds((previous) => {
+        if (previous.includes(reportId)) return previous.filter((item) => item !== reportId);
+        if (previous.length >= DASHBOARD_ADVISOR_MAX_REPORTS) return previous;
+        return [...previous, reportId];
+      });
+    };
+    const submitAdvisor = async (event) => {
+      if (event && event.preventDefault) event.preventDefault();
+      if (advisorSending) return;
+      if (reports.length === 0) {
+        setAdvisorError(T(t, "dash.advisor.noReports"));
+        return;
+      }
+      setAdvisorSending(true);
+      setAdvisorError("");
+      try {
+        const result = await sendPromptToCurrentSession(
+          dashboardAdvisorPrompt(reports, advisorReportIds, advisorNote, t)
+        );
+        if (result.ok) {
+          setAdvisorOpen(false);
+          setAdvisorReportIds([]);
+          setAdvisorNote("");
+          setFlash(T(t, "dash.advisor.sent"));
+        } else if (result.reason === "no-session") {
+          const detail = typeof result.detail === "string" && result.detail !== "" ? ` ${T(t, "dash.advisor.detail", { detail: result.detail })}` : "";
+          setAdvisorError(`${T(t, "dash.advisor.noSession")}${detail}`);
+        } else if (result.reason === "failed") {
+          setAdvisorError(T(t, "dash.advisor.failed", { message: result.message || "" }));
+        } else {
+          setAdvisorError(T(t, "dash.advisor.unavailable"));
+        }
+      } finally {
+        setAdvisorSending(false);
+      }
+    };
     const updateDraft = (mutator) => {
       setDraft((previous) => {
         if (!previous) return previous;
@@ -7649,9 +8932,14 @@ ${formatValue(value)}`;
       const rect = grid2.getBoundingClientRect();
       const columnStep = Math.max(1, (rect.width + DASH_GAP) / 12);
       const rowStep = DASH_ROW_HEIGHT + DASH_GAP;
+      const contentRows = renderedWidgets.reduce(
+        (max, widget) => Math.max(max, (Number(widget.y) || 0) + (Number(widget.h) || 0)),
+        0
+      );
+      const rawY = Math.max(0, Math.floor((clientY - rect.top) / rowStep));
       return {
         x: Math.max(0, Math.min(11, Math.floor((clientX - rect.left) / columnStep))),
-        y: Math.max(0, Math.floor((clientY - rect.top) / rowStep))
+        y: Math.min(rawY, contentRows)
       };
     };
     const pointInGrid = (clientX, clientY) => {
@@ -7789,6 +9077,110 @@ ${formatValue(value)}`;
       } }, T(t, "cancel")),
       newError ? h("div", { className: "tsNewDashError", role: "alert" }, newError) : null
     ) : null;
+    const advisorReportQuery = advisorReportSearch.trim().toLowerCase();
+    const visibleAdvisorReports = advisorReportQuery === "" ? reports : reports.filter((report) => report.name.toLowerCase().includes(advisorReportQuery) || String(report.description || "").toLowerCase().includes(advisorReportQuery));
+    const advisorReportLimitReached = advisorReportIds.length >= DASHBOARD_ADVISOR_MAX_REPORTS;
+    const advisorForm = advisorOpen ? h(
+      "form",
+      { className: "tsAdvisorBar", onSubmit: submitAdvisor },
+      h(
+        "div",
+        { className: "tsAdvisorHead" },
+        h("strong", null, T(t, "dash.advisor.title")),
+        h("span", { className: "ts-help" }, T(t, "dash.advisor.desc"))
+      ),
+      advisorError ? h(Banner, { variant: "error", onClose: () => setAdvisorError(""), closeLabel: T(t, "common.close") }, advisorError) : null,
+      reports.length === 0 ? h("p", { className: "ts-help tsDangerText" }, T(t, "dash.advisor.noReports")) : h(
+        "div",
+        { className: "tsAdvisorTables" },
+        h(
+          "div",
+          { className: "tsAdvisorTablesHead" },
+          h("div", { className: "ts-label" }, T(t, "dash.advisor.reports")),
+          advisorReportIds.length > 0 ? h("span", { className: "tsAdvisorTablesCount" }, T(t, "dash.advisor.reportsSelected", { count: advisorReportIds.length })) : null,
+          advisorReportIds.length > 0 ? h("button", {
+            type: "button",
+            className: "ts-btn ts-btnSmall",
+            onClick: () => setAdvisorReportIds([]),
+            disabled: advisorSending
+          }, T(t, "dash.advisor.reportsClear")) : null
+        ),
+        h("p", { className: "ts-help" }, T(t, "dash.advisor.reportsHelp", { max: DASHBOARD_ADVISOR_MAX_REPORTS })),
+        reports.length > DASHBOARD_ADVISOR_MAX_REPORTS ? h("input", {
+          type: "search",
+          className: "ts-input tsAdvisorTablesSearch",
+          value: advisorReportSearch,
+          disabled: advisorSending,
+          placeholder: T(t, "dash.advisor.reportsSearch"),
+          "aria-label": T(t, "dash.advisor.reportsSearch"),
+          onChange: (event) => setAdvisorReportSearch(event.target.value)
+        }) : null,
+        h(
+          "div",
+          {
+            className: "ts-checkGrid tsAdvisorTablesGrid",
+            role: "group",
+            "aria-label": T(t, "dash.advisor.reports")
+          },
+          visibleAdvisorReports.length === 0 ? h("p", { className: "ts-help" }, T(t, "dash.advisor.reportsNoMatch")) : visibleAdvisorReports.map((report) => {
+            const checked = advisorReportIds.includes(report.id);
+            const disabled = advisorSending || !checked && advisorReportLimitReached;
+            return h(
+              "label",
+              {
+                key: report.id,
+                className: cx("ts-checkPill", checked && "ts-checkPillOn", !checked && advisorReportLimitReached && "ts-checkPillDisabled"),
+                title: report.name
+              },
+              h("input", { type: "checkbox", checked, disabled, onChange: () => toggleAdvisorReport(report.id) }),
+              h("span", null, report.name)
+            );
+          })
+        )
+      ),
+      h(
+        "div",
+        { className: "tsAdvisorFields" },
+        h(
+          Field,
+          { label: T(t, "dash.advisor.note"), htmlFor: "ts-dash-advisor-note" },
+          h("input", {
+            id: "ts-dash-advisor-note",
+            className: "ts-input",
+            type: "text",
+            value: advisorNote,
+            maxLength: 200,
+            disabled: advisorSending,
+            placeholder: T(t, "dash.advisor.notePlaceholder"),
+            onChange: (event) => setAdvisorNote(event.target.value)
+          })
+        )
+      ),
+      h(
+        "div",
+        { className: "tsAdvisorActions" },
+        h(
+          "button",
+          { type: "button", className: "ts-btn", onClick: closeAdvisor, disabled: advisorSending },
+          T(t, "cancel")
+        ),
+        h(
+          "button",
+          { type: "submit", className: "ts-btn ts-btnPrimary", disabled: advisorSending || reports.length === 0 },
+          advisorSending ? h(Spinner) : h(Icon, { name: "spark", size: 14 }),
+          T(t, advisorSending ? "dash.advisor.sending" : "dash.advisor.send")
+        )
+      )
+    ) : null;
+    const suggestionsSection = !editing && dashboardSuggestions.length > 0 ? h(DashboardSuggestionsSection, {
+      suggestions: dashboardSuggestions,
+      reportById,
+      t,
+      busy: suggestionBusy,
+      onAccept: acceptDashboardSuggestion,
+      onDismiss: dismissDashboardSuggestion,
+      onClear: clearDashboardSuggestions
+    }) : null;
     const header = h(
       "div",
       { className: "tsSectionHead" },
@@ -7801,6 +9193,14 @@ ${formatValue(value)}`;
       !editing && !newOpen ? h(
         "div",
         { className: "tsHeadActions" },
+        h("button", {
+          type: "button",
+          className: "ts-btn",
+          onClick: openAdvisor,
+          disabled: reports.length === 0 || advisorSending,
+          title: T(t, "dash.advisor.hint"),
+          "aria-expanded": advisorOpen
+        }, h(Icon, { name: "spark", size: 14 }), T(t, "dash.advisor.action")),
         h("button", {
           type: "button",
           className: "ts-btn ts-btnPrimary",
@@ -7819,7 +9219,9 @@ ${formatValue(value)}`;
         header,
         flash ? h(Banner, { variant: "success", onClose: () => setFlash(""), closeLabel: T(t, "common.close") }, flash) : null,
         error ? h(Banner, { variant: "error", onClose: () => setError(""), closeLabel: T(t, "common.close") }, error) : null,
+        advisorForm,
         newForm,
+        suggestionsSection,
         newOpen ? null : h(EmptyState, {
           icon: "dashboard",
           title: T(t, "dash.emptyTitle"),
@@ -7834,7 +9236,16 @@ ${formatValue(value)}`;
       );
     }
     if (!current) {
-      return h("section", { className: "tsSection" }, header, newForm);
+      return h(
+        "section",
+        { className: "tsSection" },
+        header,
+        flash ? h(Banner, { variant: "success", onClose: () => setFlash(""), closeLabel: T(t, "common.close") }, flash) : null,
+        error ? h(Banner, { variant: "error", onClose: () => setError(""), closeLabel: T(t, "common.close") }, error) : null,
+        advisorForm,
+        newForm,
+        suggestionsSection
+      );
     }
     const toolbar = h(
       "div",
@@ -8211,7 +9622,9 @@ ${formatValue(value)}`;
       header,
       flash ? h(Banner, { variant: "success", onClose: () => setFlash(""), closeLabel: T(t, "common.close") }, flash) : null,
       error ? h(Banner, { variant: "error", onClose: () => setError(""), closeLabel: T(t, "common.close") }, error) : null,
+      advisorForm,
       newForm,
+      suggestionsSection,
       toolbar,
       editFields,
       h(
@@ -8265,6 +9678,18 @@ ${formatValue(value)}`;
 .tsSectionSub { margin: 5px 0 0; max-width: 780px; font-size: 13px; line-height: 1.55; color: var(--ts-ui-label-secondary); }
 .tsHeadActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .tsFilterBar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
+.tsAdvisorBar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 12px 14px; border: 1px solid var(--ts-ui-border-l2); border-radius: 10px; background: var(--ts-ui-bg-layer-1); }
+.tsAdvisorHead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.tsAdvisorHead strong { font-size: 13px; font-weight: 600; }
+.tsAdvisorFields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.tsAdvisorFields > .ts-field { flex: 1 1 220px; min-width: 180px; }
+.tsAdvisorActions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.tsAdvisorTables { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tsAdvisorTablesHead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tsAdvisorTablesCount { font-size: 12px; color: var(--ts-ui-brand-primary); }
+.tsAdvisorTablesState { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ts-ui-label-secondary); }
+.tsAdvisorTablesSearch { max-width: 260px; }
+.tsAdvisorTablesGrid { max-height: 120px; }
 .tsFilterSearch { flex: 1 1 240px; max-width: 380px; min-width: 180px; }
 .tsFilterSelect { flex: 0 1 auto; width: auto; min-width: 130px; max-width: 220px; }
 .tsFilterCount { color: var(--ts-ui-label-secondary); font-size: 12px; white-space: nowrap; }
@@ -8322,7 +9747,7 @@ ${formatValue(value)}`;
 .ts-input:focus { outline: none; border-color: var(--ts-ui-brand-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ts-ui-brand-primary) 18%, transparent); }
 .ts-input:disabled { opacity: 0.55; }
 .ts-select { cursor: pointer; }
-.ts-textarea { min-height: 190px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre; tab-size: 2; overflow: auto; }
+.ts-textarea { min-height: 190px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; tab-size: 2; overflow: auto; }
 .tsSqlActions { display: flex; justify-content: flex-start; margin-top: 6px; }
 .ts-secretWrap { position: relative; }
 .ts-secretWrap .ts-input { padding-right: 36px; }
@@ -8333,6 +9758,7 @@ ${formatValue(value)}`;
 .ts-checkPill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 6px; font-size: 12px; color: var(--ts-ui-label-secondary); cursor: pointer; }
 .ts-checkPill input { margin: 0; accent-color: var(--ts-ui-brand-primary); }
 .ts-checkPillOn { color: var(--ts-ui-label-primary); background: color-mix(in srgb, var(--ts-ui-brand-primary) 10%, transparent); }
+.ts-checkPillDisabled { opacity: 0.5; cursor: not-allowed; }
 .ts-segmented { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .ts-segment { min-height: 30px; padding: 0 10px; border: 1px solid var(--ts-ui-border-l1); border-radius: 7px; background: transparent; color: var(--ts-ui-label-secondary); font: inherit; font-size: 12px; line-height: 1.2; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
 .ts-segment:hover:not(:disabled) { color: var(--ts-ui-label-primary); background: color-mix(in srgb, var(--ts-ui-label-primary) 5%, transparent); }
@@ -8389,13 +9815,23 @@ ${formatValue(value)}`;
 .tsModelSyncRow .ts-field { flex: 1 1 220px; }
 .tsModelSourceCard .tsMetaGrid { min-height: 60px; }
 .tsModelSourceCard .ts-help { margin: 0; }
+/* Connection cards share the square report-card footprint so the grid reads as even tiles. */
+.tsConnectionGrid { gap: 12px 8px; align-items: stretch; }
+.tsConnectionGrid > .tsConnectionCard { aspect-ratio: 1 / 1; max-height: 320px; }
 .tsReportMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ts-ui-label-secondary); font-size: 12px; }
 .tsConnectionName { overflow-wrap: anywhere; }
 .tsDot { opacity: 0.6; }
 .tsSqlSnippet { margin: 0; max-height: 104px; padding: 10px 12px; overflow: auto; border: 1px solid var(--ts-ui-border-l1); border-radius: 8px; background: var(--ts-ui-bg-base); color: var(--ts-ui-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre; tab-size: 2; }
 /* Report library cards: an accent glyph, a calm hierarchy and a compact SQL preview. */
-.tsReportGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 18px; }
+.tsReportGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 12px 8px; align-items: stretch; }
 .tsReportCard { --ts-report-accent: var(--ts-ui-brand-primary); --ts-card-accent: var(--ts-report-accent); --ts-report-ink: color-mix(in srgb, var(--ts-report-accent) 58%, var(--ts-ui-label-primary)); position: relative; gap: 13px; padding: 18px 20px 20px; overflow: hidden; }
+/* Saved report cards use a square footprint so the library reads as even tiles; suggestion cards hold a fixed-height chart preview and stay auto-height. */
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard { aspect-ratio: 1 / 1; max-height: 320px; }
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsSqlBlock { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsSqlSnippet { flex: 1 1 auto; min-height: 0; }
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsReportHead,
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsReportMeta { flex: none; }
+.tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsDeleteNotice { flex: none; }
 .tsReportCard::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 2px; pointer-events: none; opacity: .82; background: linear-gradient(90deg, var(--ts-report-accent), color-mix(in srgb, var(--ts-report-accent) 30%, transparent) 46%, transparent 92%); }
 .tsReportCard[data-chart-type="area"] { --ts-report-accent: var(--ts-ui-state-success-primary); }
 .tsReportCard[data-chart-type="bar"] { --ts-report-accent: var(--ts-ui-state-warn-primary); }
@@ -8604,7 +10040,10 @@ ${formatValue(value)}`;
 .tsDashRefreshHelp { grid-column: 1 / -1; margin-top: -4px; }
 .tsDashDescription { margin: 0 0 14px; color: var(--ts-ui-label-secondary); font-size: 13px; line-height: 1.5; }
 .tsDashLayout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; min-width: 0; }
-.tsDashLayoutEditing { grid-template-columns: 252px minmax(0, 1fr); }
+.tsDashLayoutEditing { grid-template-columns: 252px minmax(0, 1fr); align-items: stretch; }
+/* The editing canvas stretches alongside the report palette so items below a
+   short dashboard can still be dropped onto the right column. */
+.tsDashLayoutEditing .tsDashMain > .tsCanvas { flex: 1; }
 .tsDashMain { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .tsPalette { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--ts-ui-border-l1); border-radius: 14px; background: var(--ts-ui-bg-layer-1); }
 .tsPaletteHead { display: flex; flex-direction: column; gap: 4px; }
@@ -8685,6 +10124,11 @@ ${formatValue(value)}`;
   .tsDashSelectWrap { max-width: none; }
   .tsDashSelect { max-width: none; }
   .tsHeadActions { justify-content: flex-start; }
+}
+@media (max-width: 380px) {
+  /* Below this width a square card is shorter than its content, so let it grow. */
+  .tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard,
+  .tsConnectionGrid > .tsConnectionCard { aspect-ratio: auto; max-height: none; }
 }
 /* Cockpit theme: midnight aurora \u2014 overrides plugin tokens, not DSH host tokens. */
 .tsPageCockpit {
@@ -9191,6 +10635,26 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
   .tsCockpitClockWrap { align-items: flex-start; }
   .tsDashThemeField { flex-wrap: wrap; }
 }
+.tsSuggestionSection { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; padding: 14px; border: 1px solid var(--ts-ui-border-l2); border-radius: 12px; background: color-mix(in srgb, var(--ts-ui-brand-primary) 4%, var(--ts-ui-bg-layer-1)); }
+.tsSuggestionHead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+.tsSuggestionHeading { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tsSuggestionTitle { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 15px; font-weight: 600; color: var(--ts-ui-label-primary); }
+.tsSuggestionTitle svg { color: var(--ts-ui-brand-primary); flex: none; }
+.tsSuggestionCount { font-weight: 500; }
+.tsSuggestionHelp { margin: 0; color: var(--ts-ui-label-secondary); font-size: 12px; line-height: 1.5; }
+.tsSuggestionGrid { align-items: start; }
+.tsSuggestionCard { gap: 11px; }
+.tsSuggestionTag { margin-left: auto; }
+.tsSuggestionPreview { display: flex; flex-direction: column; height: 240px; min-height: 200px; min-width: 0; overflow: hidden; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; padding: 6px; background: var(--ts-ui-bg-base); }
+.tsSuggestionPreview > * { flex: 1; min-width: 0; min-height: 0; }
+.tsSuggestionList { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tsDashSuggestionCard { min-width: 0; }
+.tsDashSuggestPreview { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-base); }
+.tsDashSuggestWidget { display: flex; flex-direction: column; min-width: 0; height: 180px; overflow: hidden; border: 1px solid var(--ts-ui-border-l1); border-radius: 10px; background: var(--ts-ui-bg-layer-1); }
+.tsDashSuggestWidgetHead { display: flex; flex: none; align-items: center; gap: 6px; min-height: 32px; padding: 6px 10px; border-bottom: 1px solid var(--ts-ui-border-l1); }
+.tsDashSuggestWidgetTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.tsDashSuggestWidgetBody { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 10px 10px; overflow: hidden; }
+.tsDashSuggestWidgetBody > * { flex: 1; min-width: 0; min-height: 0; }
 `;
 
   // src/client/page.js
@@ -9237,6 +10701,24 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
       setData(snapshot);
       return snapshot;
     }, []);
+    useEffect(() => {
+      if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
+      const refreshOnFocus = () => {
+        if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+        refresh().catch(() => {
+        });
+      };
+      window.addEventListener("focus", refreshOnFocus);
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        document.addEventListener("visibilitychange", refreshOnFocus);
+      }
+      return () => {
+        window.removeEventListener("focus", refreshOnFocus);
+        if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+          document.removeEventListener("visibilitychange", refreshOnFocus);
+        }
+      };
+    }, [refresh]);
     const switchTab = useCallback((next) => {
       if (next === activeTab) return true;
       const guard = leaveGuardRef.current;
@@ -9362,6 +10844,7 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
     inject: [...CLIENT_SERVICE_NAMES],
     apply(ctx) {
       bindConnectionRpc(ctx);
+      bindConversationBridge(ctx);
       const slots = readClientService(ctx, "slots");
       const locale = readClientService(ctx, "locale");
       if (slots === void 0 || locale === void 0) return;

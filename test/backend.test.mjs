@@ -7,6 +7,7 @@ import path from 'node:path'
 import { StudioStore } from '../lib/store.js'
 import { StudioService } from '../lib/studio.js'
 import { normalizeConnectionAddress, validateReadOnlySql } from '../lib/adapters.js'
+import { RPC_ACTIONS } from '../shared/rpc-actions.js'
 import { readEntityRows } from './sqlite-inspect.mjs'
 
 class MemoryCredentials {
@@ -153,6 +154,16 @@ test('save, inspect, and test TDengine connection without persisting secrets to 
   const tested = await service.testConnection({ id: tdConnection.id })
   assert.equal(tested.ok, true)
   assert.equal(tested.fieldCount, 3)
+  // The advisor scope picker lists no tables for TDengine: the super table is fixed.
+  const tdQueryCount = tdQueries.length
+  const tdTables = await service.rpc(RPC_ACTIONS.CONNECTIONS_TABLES, { connectionId: tdConnection.id })
+  assert.deepEqual(tdTables, {
+    connectionId: tdConnection.id, kind: 'tdengine', database: 'demo',
+    superTable: 'meters', tables: [], tableCount: 0, truncated: false,
+  })
+  assert.equal(tdQueries.length, tdQueryCount)
+  await assert.rejects(() => service.connectionTables({ connectionId: 'missing' }), /数据连接不存在/)
+  await assert.rejects(() => service.connectionTables({}), /请选择数据连接/)
   const described = await service.describeForAgent(tdConnection.id)
   assert.deepEqual(described.columns.map((column) => column.name), ['ts', 'voltage', 'location'])
   assert.equal(described.columns[2].note, 'TAG')
@@ -220,6 +231,55 @@ test('reports and dashboards share validation, and deleting reports removes widg
   assert.equal(state.dashboards[0].widgets.length, 0)
 })
 
+test('AI dashboard suggestions validate saved reports, resolve layout and prune on report deletion', async () => {
+  const dashboardsBefore = (await service.state()).dashboards.length
+  const first = await service.saveReport({
+    name: '电压趋势甲', connectionId: tdConnection.id,
+    sql: 'SELECT ts, voltage FROM meters ORDER BY ts LIMIT 100',
+    chartType: 'line', xField: 'ts', yFields: ['voltage'],
+  })
+  const second = await service.saveReport({
+    name: '电压趋势乙', connectionId: tdConnection.id,
+    sql: 'SELECT ts, voltage FROM meters ORDER BY ts LIMIT 50',
+    chartType: 'line', xField: 'ts', yFields: ['voltage'],
+  })
+  const proposed = await service.proposeDashboardSuggestion({
+    name: 'AI 看板', description: '两张趋势图覆盖电压主题。', theme: 'cockpit', refreshIntervalSec: 30,
+    widgets: [{ reportId: first.id, w: 6, h: 4 }, { reportId: second.id, w: 6, h: 4 }],
+  })
+  assert.equal(proposed.theme, 'cockpit')
+  assert.equal(proposed.refreshIntervalSec, 30)
+  assert.equal(proposed.widgets.length, 2)
+  assert.ok(proposed.widgets.every((widget) => Number.isFinite(widget.x) && Number.isFinite(widget.y)))
+  const duplicate = await service.proposeDashboardSuggestion({
+    name: 'AI 看板', description: '两张趋势图覆盖电压主题。', theme: 'cockpit', refreshIntervalSec: 30,
+    widgets: [{ reportId: first.id, w: 6, h: 4 }, { reportId: second.id, w: 6, h: 4 }],
+  })
+  assert.equal(duplicate.id, proposed.id)
+  assert.equal((await service.state()).dashboardSuggestions.length, 1)
+  const accepted = await service.rpc(RPC_ACTIONS.DASHBOARD_SUGGESTIONS_ACCEPT, { id: proposed.id })
+  assert.equal(accepted.name, 'AI 看板')
+  assert.equal(accepted.widgets.length, 2)
+  assert.equal((await service.state()).dashboards.length, dashboardsBefore + 1)
+  assert.equal((await service.state()).dashboardSuggestions.length, 0)
+
+  await service.proposeDashboardSuggestion({
+    name: '待清理看板',
+    widgets: [{ reportId: first.id, w: 6, h: 4 }, { reportId: second.id, w: 6, h: 4 }],
+  })
+  const deleted = await service.deleteReport({ id: first.id })
+  assert.equal(deleted.removedWidgets, 1)
+  const remaining = (await service.state()).dashboardSuggestions
+  assert.equal(remaining.length, 1)
+  assert.deepEqual(remaining[0].widgets.map((widget) => widget.reportId), [second.id])
+  await service.deleteReport({ id: second.id })
+  assert.equal((await service.state()).dashboardSuggestions.length, 0)
+  await assert.rejects(
+    () => service.proposeDashboardSuggestion({ name: '坏看板', widgets: [{ reportId: 'missing', w: 6, h: 4 }] }),
+    /不存在的报表/,
+  )
+})
+
 test('InfluxDB 3 schema, token auth, preview, and persistence', async () => {
   influxConnection = await service.saveConnection({
     name: 'Influx 生产', kind: 'influxdb3', url: influx.url, database: 'metrics', token: 'influx-token',
@@ -230,6 +290,11 @@ test('InfluxDB 3 schema, token auth, preview, and persistence', async () => {
   assert.equal((await service.testConnection({ id: influxConnection.id })).ok, true)
   const tables = await service.describeForAgent(influxConnection.id)
   assert.deepEqual(tables.tables, ['cpu', 'memory'])
+  const scopedTables = await service.rpc(RPC_ACTIONS.CONNECTIONS_TABLES, { connectionId: influxConnection.id })
+  assert.deepEqual(scopedTables, {
+    connectionId: influxConnection.id, kind: 'influxdb3', database: 'metrics',
+    tables: ['cpu', 'memory'], tableCount: 2, truncated: false,
+  })
   const schema = await service.describeForAgent(influxConnection.id, 'cpu')
   assert.deepEqual(schema.columns.map((column) => column.name), ['time', 'value'])
   const preview = await service.previewQuery({

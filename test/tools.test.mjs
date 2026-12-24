@@ -95,7 +95,8 @@ test('host plugin registers the Connection RPC channel and all agent tools', asy
   assert.equal(missing.ok, false)
   assert.equal(missing.error.code, 'not-found')
   assert.deepEqual([...tools.keys()].sort(), [
-    'db_describe', 'db_get_report', 'db_list_connections', 'db_list_reports', 'db_query', 'db_save_report',
+    'db_describe', 'db_get_dashboard', 'db_get_report', 'db_list_connections', 'db_list_dashboards',
+    'db_list_reports', 'db_propose_dashboard', 'db_propose_report', 'db_query', 'db_save_dashboard', 'db_save_report',
   ])
   for (const tool of tools.values()) {
     assert.equal(tool.parameters.type, 'object')
@@ -121,10 +122,30 @@ test('host plugin registers the Connection RPC channel and all agent tools', asy
   assert.equal(saveReport.parameters.properties.histogramBins.maximum, 40)
   assert.match(saveReport.description, /dualCombo/)
   assert.match(saveReport.description, /tank、pie、donut、sparkline/)
+
+  const proposeReport = tools.get('db_propose_report')
+  assert.ok(proposeReport.parameters.properties.chartType.enum.includes('dualCombo'))
+  assert.deepEqual([...proposeReport.parameters.required].sort(), ['chartType', 'connectionId', 'name', 'sql'])
+  assert.equal(proposeReport.parameters.properties.description.type, 'string')
+  assert.equal(proposeReport.parameters.properties.gaugeMin.type, 'number')
+  assert.equal(proposeReport.parameters.properties.histogramBins.maximum, 40)
+  assert.match(proposeReport.description, /db_save_report/)
+  assert.match(proposeReport.description, /不写入正式报表/)
+
+  const proposeDashboard = tools.get('db_propose_dashboard')
+  assert.deepEqual([...proposeDashboard.parameters.required].sort(), ['name', 'widgets'])
+  assert.ok(proposeDashboard.parameters.properties.theme.enum.includes('cockpit'))
+  assert.ok(proposeDashboard.parameters.properties.refreshIntervalSec.enum.includes(30))
+  assert.equal(proposeDashboard.parameters.properties.widgets.items.required[0], 'reportId')
+  assert.match(proposeDashboard.description, /不写入正式看板/)
+  const saveDashboard = tools.get('db_save_dashboard')
+  assert.deepEqual([...saveDashboard.parameters.required].sort(), ['name', 'widgets'])
+  assert.match(saveDashboard.description, /未经用户确认不要调用/)
 })
 
 test('agent tools list connections, describe, query, and save a report through one host service', async () => {
   const exec = { signal: new AbortController().signal }
+  const handler = channels.get('/dsh-database-studio')
   const listed = await tools.get('db_list_connections').execute({}, exec)
   assert.equal(listed.connections.length, 1)
   assert.equal(listed.connections[0].id, 'conn-test')
@@ -181,6 +202,122 @@ test('agent tools list connections, describe, query, and save a report through o
   const rendered = tools.get('db_query').output.render({}, result)
   assert.equal(rendered[0].type, 'text')
   assert.match(rendered[0].text, /"rowCount": 1/)
+
+  const proposeInput = {
+    connectionId: 'conn-test', name: '电压趋势推荐', description: 'ts 为时间戳，voltage 为 FLOAT，适合折线图。',
+    sql: 'SELECT ts, voltage FROM meters ORDER BY ts LIMIT 10',
+    chartType: 'line', xField: 'ts', yFields: ['voltage'],
+  }
+  const proposed = await tools.get('db_propose_report').execute(proposeInput, exec)
+  assert.equal(proposed.connectionId, 'conn-test')
+  assert.equal(proposed.chartType, 'line')
+  assert.equal(proposed.name, '电压趋势推荐')
+  assert.match(tools.get('db_propose_report').output.render({}, proposed)[0].text, /AI 推荐（待确认）/)
+  const dbFile = path.join(storeDir, 'store.sqlite')
+  assert.equal(readEntityRows(dbFile, 'reports').length, 1)
+  const storedSuggestions = readEntityRows(dbFile, 'report_suggestions')
+  assert.equal(storedSuggestions.length, 1)
+  assert.equal(storedSuggestions[0].id, proposed.id)
+  assert.equal(storedSuggestions[0].description, proposeInput.description)
+  const stateWithSuggestion = await handler('rpc', { action: 'state', payload: {} }, new AbortController().signal)
+  assert.equal(stateWithSuggestion.value.suggestions.length, 1)
+  // Identical submissions replace the same pending suggestion.
+  const proposedAgain = await tools.get('db_propose_report').execute(proposeInput, exec)
+  assert.equal(proposedAgain.id, proposed.id)
+  assert.equal(readEntityRows(dbFile, 'report_suggestions').length, 1)
+  // Accepting turns the suggestion into a saved report.
+  const accepted = await handler('rpc', { action: 'suggestions.accept', payload: { id: proposed.id } }, new AbortController().signal)
+  assert.equal(accepted.ok, true)
+  assert.equal(accepted.value.name, '电压趋势推荐')
+  assert.equal(readEntityRows(dbFile, 'reports').length, 2)
+  assert.equal(readEntityRows(dbFile, 'report_suggestions').length, 0)
+  // Dismiss and clear remove pending suggestions without saving reports.
+  const second = await tools.get('db_propose_report').execute({ ...proposeInput, name: '第二条推荐' }, exec)
+  const dismissed = await handler('rpc', { action: 'suggestions.dismiss', payload: { id: second.id } }, new AbortController().signal)
+  assert.equal(dismissed.ok, true)
+  assert.equal(readEntityRows(dbFile, 'report_suggestions').length, 0)
+  await tools.get('db_propose_report').execute(proposeInput, exec)
+  const cleared = await handler('rpc', { action: 'suggestions.clear', payload: {} }, new AbortController().signal)
+  assert.equal(cleared.ok, true)
+  assert.equal(cleared.value.removed, 1)
+  assert.equal(readEntityRows(dbFile, 'report_suggestions').length, 0)
+  assert.equal(readEntityRows(dbFile, 'reports').length, 2)
+  // Invalid chart types and writes are rejected before anything is stored.
+  await assert.rejects(() => tools.get('db_propose_report').execute({
+    connectionId: 'conn-test', name: '坏推荐', sql: 'SELECT ts, voltage FROM meters', chartType: 'unknown',
+  }, exec), /不支持的图表类型/)
+  await assert.rejects(() => tools.get('db_propose_report').execute({
+    connectionId: 'conn-test', name: '坏推荐', sql: 'DELETE FROM meters', chartType: 'line',
+  }, exec), /只读/)
+
+  // Dashboard tools compose saved reports, propose pending candidates and save on request.
+  const proposedDashboard = await tools.get('db_propose_dashboard').execute({
+    name: '电压总览', description: '电压趋势与推荐趋势同属测试电表，适合并排展示。',
+    theme: 'cockpit', refreshIntervalSec: 30,
+    widgets: [{ reportId: saved.id, w: 6, h: 4 }],
+  }, exec)
+  assert.equal(proposedDashboard.theme, 'cockpit')
+  assert.equal(proposedDashboard.widgetCount, 1)
+  assert.match(tools.get('db_propose_dashboard').output.render({}, proposedDashboard)[0].text, /AI 推荐（待确认）/)
+  assert.equal(readEntityRows(dbFile, 'dashboards').length, 0)
+  const storedDashboardSuggestions = readEntityRows(dbFile, 'dashboard_suggestions')
+  assert.equal(storedDashboardSuggestions.length, 1)
+  assert.equal(storedDashboardSuggestions[0].id, proposedDashboard.id)
+  assert.equal(storedDashboardSuggestions[0].refreshIntervalSec, 30)
+  const stateWithDashboardSuggestion = await handler('rpc', { action: 'state', payload: {} }, new AbortController().signal)
+  assert.equal(stateWithDashboardSuggestion.value.dashboardSuggestions.length, 1)
+  // Identical submissions replace the same pending dashboard suggestion.
+  const proposedDashboardAgain = await tools.get('db_propose_dashboard').execute({
+    name: '电压总览', description: '电压趋势与推荐趋势同属测试电表，适合并排展示。',
+    theme: 'cockpit', refreshIntervalSec: 30,
+    widgets: [{ reportId: saved.id, w: 6, h: 4 }],
+  }, exec)
+  assert.equal(proposedDashboardAgain.id, proposedDashboard.id)
+  assert.equal(readEntityRows(dbFile, 'dashboard_suggestions').length, 1)
+  // Accepting turns the suggestion into a saved dashboard.
+  const acceptedDashboard = await handler('rpc', { action: 'dashboardSuggestions.accept', payload: { id: proposedDashboard.id } }, new AbortController().signal)
+  assert.equal(acceptedDashboard.ok, true)
+  assert.equal(acceptedDashboard.value.name, '电压总览')
+  assert.equal(readEntityRows(dbFile, 'dashboards').length, 1)
+  assert.equal(readEntityRows(dbFile, 'dashboard_suggestions').length, 0)
+  const listedDashboards = await tools.get('db_list_dashboards').execute({}, exec)
+  assert.equal(listedDashboards.dashboards.length, 1)
+  assert.equal(listedDashboards.dashboards[0].widgetCount, 1)
+  assert.deepEqual(listedDashboards.dashboards[0].reportIds, [saved.id])
+  assert.deepEqual(listedDashboards.dashboards[0].reportNames, ['电压趋势'])
+  assert.match(tools.get('db_list_dashboards').output.render({}, listedDashboards)[0].text, /电压总览/)
+  const dashboardDetail = await tools.get('db_get_dashboard').execute({ id: acceptedDashboard.value.id }, exec)
+  assert.equal(dashboardDetail.widgets.length, 1)
+  assert.equal(dashboardDetail.widgets[0].x, 0)
+  assert.equal(dashboardDetail.widgets[0].y, 0)
+  assert.equal(dashboardDetail.reportNames[saved.id], '电压趋势')
+  assert.equal(dashboardDetail.theme, 'cockpit')
+  await assert.rejects(() => tools.get('db_get_dashboard').execute({ id: 'missing' }, exec), /未找到看板/)
+  // Dismiss and clear remove pending dashboard suggestions without saving dashboards.
+  const secondDashboard = await tools.get('db_propose_dashboard').execute({
+    name: '第二条看板推荐', widgets: [{ reportId: saved.id, w: 6, h: 4 }],
+  }, exec)
+  const dismissedDashboard = await handler('rpc', { action: 'dashboardSuggestions.dismiss', payload: { id: secondDashboard.id } }, new AbortController().signal)
+  assert.equal(dismissedDashboard.ok, true)
+  assert.equal(readEntityRows(dbFile, 'dashboard_suggestions').length, 0)
+  await tools.get('db_propose_dashboard').execute({
+    name: '第三条看板推荐', widgets: [{ reportId: saved.id, w: 6, h: 4 }],
+  }, exec)
+  const clearedDashboards = await handler('rpc', { action: 'dashboardSuggestions.clear', payload: {} }, new AbortController().signal)
+  assert.equal(clearedDashboards.ok, true)
+  assert.equal(clearedDashboards.value.removed, 1)
+  assert.equal(readEntityRows(dbFile, 'dashboard_suggestions').length, 0)
+  const savedDashboard = await tools.get('db_save_dashboard').execute({
+    name: '直接保存看板', theme: 'sea', themePalette: 'cool',
+    widgets: [{ reportId: saved.id, w: 4, h: 4 }],
+  }, exec)
+  assert.equal(savedDashboard.theme, 'sea')
+  assert.equal(readEntityRows(dbFile, 'dashboards').length, 2)
+  assert.equal(readEntityRows(dbFile, 'dashboard_suggestions').length, 0)
+  // Unknown report ids are rejected before anything is stored.
+  await assert.rejects(() => tools.get('db_propose_dashboard').execute({
+    name: '坏看板', widgets: [{ reportId: 'missing', w: 6, h: 4 }],
+  }, exec), /不存在的报表/)
 })
 
 test('cleanup tools test', async () => {

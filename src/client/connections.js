@@ -347,7 +347,7 @@ export function ConnectionsView({ data, onRefresh, t, setLeaveGuard }) {
         action: h('button', { type: 'button', className: 'ts-btn ts-btnPrimary', onClick: openAdd },
           h(Icon, { name: 'plus', size: 14 }), T(t, 'conn.emptyCta')),
       })
-      : h('div', { className: 'tsCardGrid' }, connections.map((connection) => {
+      : h('div', { className: 'tsCardGrid tsConnectionGrid' }, connections.map((connection) => {
         const isTd = connection.kind === 'tdengine'
         const state = tests[connection.id]
         return h('article', { key: connection.id, className: 'tsCard tsConnectionCard' },

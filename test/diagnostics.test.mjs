@@ -74,7 +74,7 @@ test('missing host services degrade gracefully and are recorded per plugin conte
   assert.ok(stages.includes('credentials.service'))
   const toolError = snapshot.errors.find(entry => entry.stage === 'tools.register')
   assert.match(toolError.details, /^tool=db_/)
-  assert.equal(toolError.count, 6)
+  assert.equal(toolError.count, 11)
 
   const failing = { get() { throw new Error('reload in progress') } }
   assert.equal(readService(failing, 'tools'), undefined)

@@ -68,7 +68,7 @@ test('browser and host use the same bounded grid placement policy', () => {
 })
 
 test('legacy v1 JSON is imported into SQLite, backed up, and removed from the active path', async () => {
-  assert.equal(CURRENT_STATE_VERSION, 2)
+  assert.equal(CURRENT_STATE_VERSION, 4)
   const dir = await mkdtemp(path.join(tmpdir(), 'database-studio-store-migrate-'))
   try {
     const file = path.join(dir, 'store.sqlite')
@@ -78,9 +78,11 @@ test('legacy v1 JSON is imported into SQLite, backed up, and removed from the ac
     }), 'utf8')
     const store = new StudioStore({ file, legacyFile })
     const state = await store.snapshot()
-    assert.equal(state.version, 2)
+    assert.equal(state.version, 4)
     assert.deepEqual(state.thingSources, [])
     assert.deepEqual(state.dictionaries, [])
+    assert.deepEqual(state.suggestions, [])
+    assert.deepEqual(state.dashboardSuggestions, [])
 
     await assert.rejects(() => readFile(legacyFile, 'utf8'), { code: 'ENOENT' })
     const backup = await readFile(`${legacyFile}.migrated.bak`, 'utf8')
@@ -89,7 +91,7 @@ test('legacy v1 JSON is imported into SQLite, backed up, and removed from the ac
     try {
       assert.equal(Number(db.prepare('PRAGMA user_version').get().user_version), STORAGE_SCHEMA_VERSION)
       assert.equal(db.prepare('SELECT count(*) AS count FROM dashboards').get().count, 0)
-      for (const table of ['connections', 'reports', 'dashboards', 'thing_sources', 'dictionaries']) {
+      for (const table of ['connections', 'reports', 'dashboards', 'thing_sources', 'dictionaries', 'report_suggestions', 'dashboard_suggestions']) {
         assert.equal(db.prepare(`SELECT count(*) AS count FROM ${table}`).get().count, 0)
       }
     } finally {
@@ -99,7 +101,7 @@ test('legacy v1 JSON is imported into SQLite, backed up, and removed from the ac
     await store.mutate((draft) => { draft.dashboards.push({ id: 'dash-1' }) })
     const reopened = new StudioStore({ file, legacyFile })
     const persisted = await reopened.snapshot()
-    assert.equal(persisted.version, 2)
+    assert.equal(persisted.version, 4)
     assert.equal(persisted.dashboards[0].id, 'dash-1')
   } finally {
     await rm(dir, { recursive: true, force: true })
@@ -135,7 +137,9 @@ test('legacy JSON migration preserves every aggregate, entity order, and Unicode
     const original = JSON.stringify(legacy)
     await writeFile(legacyFile, original, 'utf8')
     const state = await new StudioStore({ file, legacyFile }).snapshot()
-    assert.equal(state.version, 2)
+    assert.equal(state.version, 4)
+    assert.deepEqual(state.suggestions, [])
+    assert.deepEqual(state.dashboardSuggestions, [])
     assert.deepEqual(state.connections, legacy.connections)
     assert.deepEqual(state.reports, legacy.reports)
     assert.deepEqual(state.dashboards, legacy.dashboards)
@@ -152,6 +156,91 @@ test('legacy JSON migration preserves every aggregate, entity order, and Unicode
     } finally {
       db.close()
     }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('an existing v2 SQLite layout is upgraded in place to add dashboard suggestions', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'database-studio-store-layout-upgrade-v2-'))
+  try {
+    const file = path.join(dir, 'store.sqlite')
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(`
+        CREATE TABLE connections (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE reports (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE dashboards (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE thing_sources (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE dictionaries (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE report_suggestions (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        PRAGMA user_version = 2;
+      `)
+      db.prepare('INSERT INTO report_suggestions (id, position, data) VALUES (?, ?, ?)').run(
+        'suggestion-1', 0, JSON.stringify({ id: 'suggestion-1', connectionId: 'conn-1', name: '旧推荐' }),
+      )
+    } finally {
+      db.close()
+    }
+    const store = new StudioStore({ file })
+    const state = await store.snapshot()
+    assert.equal(state.version, 4)
+    assert.equal(state.suggestions[0].id, 'suggestion-1')
+    assert.deepEqual(state.dashboardSuggestions, [])
+    const verify = new DatabaseSync(file)
+    try {
+      assert.equal(Number(verify.prepare('PRAGMA user_version').get().user_version), STORAGE_SCHEMA_VERSION)
+      assert.equal(verify.prepare('SELECT count(*) AS count FROM dashboard_suggestions').get().count, 0)
+    } finally {
+      verify.close()
+    }
+    await store.mutate((draft) => {
+      draft.dashboardSuggestions.push({ id: 'dashboard-suggestion-1', name: '推荐', widgets: [] })
+    })
+    const reopened = await new StudioStore({ file }).snapshot()
+    assert.equal(reopened.dashboardSuggestions[0].id, 'dashboard-suggestion-1')
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('an existing v1 SQLite layout is upgraded in place to add report suggestions', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'database-studio-store-layout-upgrade-'))
+  try {
+    const file = path.join(dir, 'store.sqlite')
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(`
+        CREATE TABLE connections (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE reports (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE dashboards (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE thing_sources (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        CREATE TABLE dictionaries (id TEXT PRIMARY KEY, position INTEGER NOT NULL, data TEXT NOT NULL);
+        PRAGMA user_version = 1;
+      `)
+      db.prepare('INSERT INTO reports (id, position, data) VALUES (?, ?, ?)').run(
+        'report-1', 0, JSON.stringify({ id: 'report-1', name: '旧报表' }),
+      )
+    } finally {
+      db.close()
+    }
+    const store = new StudioStore({ file })
+    const state = await store.snapshot()
+    assert.equal(state.version, 4)
+    assert.deepEqual(state.reports, [{ id: 'report-1', name: '旧报表' }])
+    assert.deepEqual(state.suggestions, [])
+    assert.deepEqual(state.dashboardSuggestions, [])
+    const verify = new DatabaseSync(file)
+    try {
+      assert.equal(Number(verify.prepare('PRAGMA user_version').get().user_version), STORAGE_SCHEMA_VERSION)
+    } finally {
+      verify.close()
+    }
+    await store.mutate((draft) => {
+      draft.suggestions.push({ id: 'suggestion-1', connectionId: 'conn-1', name: '推荐' })
+    })
+    const reopened = await new StudioStore({ file }).snapshot()
+    assert.equal(reopened.suggestions[0].id, 'suggestion-1')
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

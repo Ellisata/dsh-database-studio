@@ -11,12 +11,14 @@ import { DASH_ROW_HEIGHT, DASH_GAP, DASHBOARD_PALETTE_IDS, DASHBOARD_COCKPIT_LAB
 import { React, h, useState, useEffect, useRef, useMemo, useCallback } from './runtime.js'
 import { T, cx, errorMessage } from './utils.js'
 import { callApi } from './api.js'
-import { confirmDialog, onBeforeUnload } from './host-adapter.js'
-import { Icon, GripIcon, Spinner, Banner, EmptyState } from './ui.js'
+import { confirmDialog, onBeforeUnload, sendPromptToCurrentSession } from './host-adapter.js'
+import { Icon, GripIcon, Spinner, Banner, EmptyState, Field } from './ui.js'
 import { useLeaveGuard } from './use-leave-guard.js'
 import { chartTypeLabel } from './report-logic.js'
-import { cloneDashboard, dashboardRefreshLabel, newWidgetForReport } from './dashboard-logic.js'
+import { cloneDashboard, dashboardAdvisorPrompt, dashboardRefreshLabel, newWidgetForReport } from './dashboard-logic.js'
 import { DashboardWidgetCard } from './dashboard-widget.js'
+import { DashboardSuggestionsSection } from './dashboard-suggestions.js'
+import { DASHBOARD_ADVISOR_MAX_REPORTS } from '../../shared/dashboard-advisor.js'
 import { clampWidgetDimensions, sortWidgetsByPosition, findFreeSlot, insertWidgetInLayout, widgetPlacementForCell, resizeWidgetInLayout, swapWidgetsInLayout, moveWidgetInLayout, moveWidgetToCellInLayout } from '../../shared/dashboard-grid.js'
 import {
   DASHBOARD_DEFAULT_ACCENT as DASHBOARD_ACCENT_FALLBACK,
@@ -64,6 +66,7 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
   const dashboards = data.dashboards
   const reports = data.reports
   const connections = data.connections
+  const dashboardSuggestions = Array.isArray(data.dashboardSuggestions) ? data.dashboardSuggestions : []
   const reportById = useMemo(() => new Map(reports.map((report) => [report.id, report])), [reports])
   const connectionById = useMemo(() => new Map(connections.map((connection) => [connection.id, connection])), [connections])
   const [paletteQuery, setPaletteQuery] = useState('')
@@ -88,6 +91,13 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
   const [dropTargetId, setDropTargetId] = useState(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
+  const [advisorOpen, setAdvisorOpen] = useState(false)
+  const [advisorReportIds, setAdvisorReportIds] = useState([])
+  const [advisorReportSearch, setAdvisorReportSearch] = useState('')
+  const [advisorNote, setAdvisorNote] = useState('')
+  const [advisorSending, setAdvisorSending] = useState(false)
+  const [advisorError, setAdvisorError] = useState('')
+  const [suggestionBusy, setSuggestionBusy] = useState(false)
   const canvasRef = useRef(null)
   const pointerDragRef = useRef(null)
   const refreshInFlightRef = useRef(false)
@@ -287,6 +297,106 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
       setRefreshing(false)
     }
   }
+  const acceptDashboardSuggestion = async (suggestion) => {
+    if (suggestionBusy) return
+    setSuggestionBusy(true)
+    setError('')
+    setFlash('')
+    try {
+      const saved = await callApi(RPC_ACTIONS.DASHBOARD_SUGGESTIONS_ACCEPT, { id: suggestion.id })
+      await onRefresh().catch(() => {})
+      if (saved && saved.id) setSelectedId(saved.id)
+      setFlash(T(t, 'dash.suggestions.accepted', { name: saved ? saved.name : suggestion.name }))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSuggestionBusy(false)
+    }
+  }
+  const dismissDashboardSuggestion = async (suggestion) => {
+    if (suggestionBusy) return
+    setSuggestionBusy(true)
+    setError('')
+    setFlash('')
+    try {
+      await callApi(RPC_ACTIONS.DASHBOARD_SUGGESTIONS_DISMISS, { id: suggestion.id })
+      await onRefresh().catch(() => {})
+      setFlash(T(t, 'dash.suggestions.dismissed'))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSuggestionBusy(false)
+    }
+  }
+  const clearDashboardSuggestions = async () => {
+    if (suggestionBusy) return
+    if (!confirmDialog(T(t, 'dash.suggestions.clearConfirm', { count: dashboardSuggestions.length }))) return
+    setSuggestionBusy(true)
+    setError('')
+    setFlash('')
+    try {
+      const result = await callApi(RPC_ACTIONS.DASHBOARD_SUGGESTIONS_CLEAR, {})
+      await onRefresh().catch(() => {})
+      setFlash(T(t, 'dash.suggestions.cleared', { count: result ? result.removed : dashboardSuggestions.length }))
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setSuggestionBusy(false)
+    }
+  }
+  const openAdvisor = () => {
+    setAdvisorOpen(true)
+    setAdvisorReportIds([])
+    setAdvisorReportSearch('')
+    setAdvisorNote('')
+    setAdvisorError('')
+    setFlash('')
+    setError('')
+  }
+  const closeAdvisor = () => {
+    if (advisorSending) return
+    setAdvisorOpen(false)
+    setAdvisorError('')
+  }
+  const toggleAdvisorReport = (reportId) => {
+    setAdvisorReportIds((previous) => {
+      if (previous.includes(reportId)) return previous.filter((item) => item !== reportId)
+      if (previous.length >= DASHBOARD_ADVISOR_MAX_REPORTS) return previous
+      return [...previous, reportId]
+    })
+  }
+  const submitAdvisor = async (event) => {
+    if (event && event.preventDefault) event.preventDefault()
+    if (advisorSending) return
+    if (reports.length === 0) {
+      setAdvisorError(T(t, 'dash.advisor.noReports'))
+      return
+    }
+    setAdvisorSending(true)
+    setAdvisorError('')
+    try {
+      const result = await sendPromptToCurrentSession(
+        dashboardAdvisorPrompt(reports, advisorReportIds, advisorNote, t),
+      )
+      if (result.ok) {
+        setAdvisorOpen(false)
+        setAdvisorReportIds([])
+        setAdvisorNote('')
+        setFlash(T(t, 'dash.advisor.sent'))
+      } else if (result.reason === 'no-session') {
+        const detail = typeof result.detail === 'string' && result.detail !== ''
+          ? ` ${T(t, 'dash.advisor.detail', { detail: result.detail })}`
+          : ''
+        setAdvisorError(`${T(t, 'dash.advisor.noSession')}${detail}`)
+      } else if (result.reason === 'failed') {
+        setAdvisorError(T(t, 'dash.advisor.failed', { message: result.message || '' }))
+      } else {
+        setAdvisorError(T(t, 'dash.advisor.unavailable'))
+      }
+    } finally {
+      setAdvisorSending(false)
+    }
+  }
   const updateDraft = (mutator) => {
     setDraft((previous) => {
       if (!previous) return previous
@@ -350,9 +460,15 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
     const rect = grid.getBoundingClientRect()
     const columnStep = Math.max(1, (rect.width + DASH_GAP) / 12)
     const rowStep = DASH_ROW_HEIGHT + DASH_GAP
+    // The editing canvas stretches to the palette height; a drop far below the
+    // existing widgets snaps to the row just after them instead of spawning a
+    // widget at an arbitrary deep grid row.
+    const contentRows = renderedWidgets.reduce(
+      (max, widget) => Math.max(max, (Number(widget.y) || 0) + (Number(widget.h) || 0)), 0)
+    const rawY = Math.max(0, Math.floor((clientY - rect.top) / rowStep))
     return {
       x: Math.max(0, Math.min(11, Math.floor((clientX - rect.left) / columnStep))),
-      y: Math.max(0, Math.floor((clientY - rect.top) / rowStep)),
+      y: Math.min(rawY, contentRows),
     }
   }
   const pointInGrid = (clientX, clientY) => {
@@ -477,6 +593,91 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
     )
     : null
 
+  const advisorReportQuery = advisorReportSearch.trim().toLowerCase()
+  const visibleAdvisorReports = advisorReportQuery === ''
+    ? reports
+    : reports.filter((report) => (
+      report.name.toLowerCase().includes(advisorReportQuery)
+      || String(report.description || '').toLowerCase().includes(advisorReportQuery)
+    ))
+  const advisorReportLimitReached = advisorReportIds.length >= DASHBOARD_ADVISOR_MAX_REPORTS
+  const advisorForm = advisorOpen
+    ? h('form', { className: 'tsAdvisorBar', onSubmit: submitAdvisor },
+      h('div', { className: 'tsAdvisorHead' },
+        h('strong', null, T(t, 'dash.advisor.title')),
+        h('span', { className: 'ts-help' }, T(t, 'dash.advisor.desc'))),
+      advisorError ? h(Banner, { variant: 'error', onClose: () => setAdvisorError(''), closeLabel: T(t, 'common.close') }, advisorError) : null,
+      reports.length === 0
+        ? h('p', { className: 'ts-help tsDangerText' }, T(t, 'dash.advisor.noReports'))
+        : h('div', { className: 'tsAdvisorTables' },
+          h('div', { className: 'tsAdvisorTablesHead' },
+            h('div', { className: 'ts-label' }, T(t, 'dash.advisor.reports')),
+            advisorReportIds.length > 0
+              ? h('span', { className: 'tsAdvisorTablesCount' }, T(t, 'dash.advisor.reportsSelected', { count: advisorReportIds.length }))
+              : null,
+            advisorReportIds.length > 0
+              ? h('button', {
+                type: 'button', className: 'ts-btn ts-btnSmall',
+                onClick: () => setAdvisorReportIds([]), disabled: advisorSending,
+              }, T(t, 'dash.advisor.reportsClear'))
+              : null),
+          h('p', { className: 'ts-help' }, T(t, 'dash.advisor.reportsHelp', { max: DASHBOARD_ADVISOR_MAX_REPORTS })),
+          reports.length > DASHBOARD_ADVISOR_MAX_REPORTS
+            ? h('input', {
+              type: 'search', className: 'ts-input tsAdvisorTablesSearch',
+              value: advisorReportSearch, disabled: advisorSending,
+              placeholder: T(t, 'dash.advisor.reportsSearch'),
+              'aria-label': T(t, 'dash.advisor.reportsSearch'),
+              onChange: (event) => setAdvisorReportSearch(event.target.value),
+            })
+            : null,
+          h('div', {
+            className: 'ts-checkGrid tsAdvisorTablesGrid',
+            role: 'group', 'aria-label': T(t, 'dash.advisor.reports'),
+          },
+          visibleAdvisorReports.length === 0
+            ? h('p', { className: 'ts-help' }, T(t, 'dash.advisor.reportsNoMatch'))
+            : visibleAdvisorReports.map((report) => {
+              const checked = advisorReportIds.includes(report.id)
+              const disabled = advisorSending || (!checked && advisorReportLimitReached)
+              return h('label', {
+                key: report.id,
+                className: cx('ts-checkPill', checked && 'ts-checkPillOn', !checked && advisorReportLimitReached && 'ts-checkPillDisabled'),
+                title: report.name,
+              },
+              h('input', { type: 'checkbox', checked, disabled, onChange: () => toggleAdvisorReport(report.id) }),
+              h('span', null, report.name))
+            })),
+        ),
+      h('div', { className: 'tsAdvisorFields' },
+        h(Field, { label: T(t, 'dash.advisor.note'), htmlFor: 'ts-dash-advisor-note' },
+          h('input', {
+            id: 'ts-dash-advisor-note', className: 'ts-input', type: 'text', value: advisorNote, maxLength: 200,
+            disabled: advisorSending,
+            placeholder: T(t, 'dash.advisor.notePlaceholder'),
+            onChange: (event) => setAdvisorNote(event.target.value),
+          }))),
+      h('div', { className: 'tsAdvisorActions' },
+        h('button', { type: 'button', className: 'ts-btn', onClick: closeAdvisor, disabled: advisorSending },
+          T(t, 'cancel')),
+        h('button', { type: 'submit', className: 'ts-btn ts-btnPrimary', disabled: advisorSending || reports.length === 0 },
+          advisorSending ? h(Spinner) : h(Icon, { name: 'spark', size: 14 }),
+          T(t, advisorSending ? 'dash.advisor.sending' : 'dash.advisor.send'))),
+    )
+    : null
+
+  const suggestionsSection = !editing && dashboardSuggestions.length > 0
+    ? h(DashboardSuggestionsSection, {
+      suggestions: dashboardSuggestions,
+      reportById,
+      t,
+      busy: suggestionBusy,
+      onAccept: acceptDashboardSuggestion,
+      onDismiss: dismissDashboardSuggestion,
+      onClear: clearDashboardSuggestions,
+    })
+    : null
+
   const header = h('div', { className: 'tsSectionHead' },
     h('div', null,
       h('h2', { className: 'tsSectionTitle' }, T(t, 'dash.title')),
@@ -484,6 +685,12 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
     ),
     !editing && !newOpen
       ? h('div', { className: 'tsHeadActions' },
+        h('button', {
+          type: 'button', className: 'ts-btn', onClick: openAdvisor,
+          disabled: reports.length === 0 || advisorSending,
+          title: T(t, 'dash.advisor.hint'),
+          'aria-expanded': advisorOpen,
+        }, h(Icon, { name: 'spark', size: 14 }), T(t, 'dash.advisor.action')),
         h('button', {
           type: 'button', className: 'ts-btn ts-btnPrimary',
           onClick: () => { setNewOpen(true); setFlash(''); setError('') },
@@ -496,7 +703,9 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
       header,
       flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
       error ? h(Banner, { variant: 'error', onClose: () => setError(''), closeLabel: T(t, 'common.close') }, error) : null,
+      advisorForm,
       newForm,
+      suggestionsSection,
       newOpen ? null : h(EmptyState, {
         icon: 'dashboard',
         title: T(t, 'dash.emptyTitle'),
@@ -508,7 +717,13 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
   }
 
   if (!current) {
-    return h('section', { className: 'tsSection' }, header, newForm)
+    return h('section', { className: 'tsSection' },
+      header,
+      flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
+      error ? h(Banner, { variant: 'error', onClose: () => setError(''), closeLabel: T(t, 'common.close') }, error) : null,
+      advisorForm,
+      newForm,
+      suggestionsSection)
   }
 
   const toolbar = h('div', { className: 'tsDashToolbar' },
@@ -788,7 +1003,9 @@ export function DashboardsView({ data, onRefresh, t, setLeaveGuard, setActiveTab
     header,
     flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
     error ? h(Banner, { variant: 'error', onClose: () => setError(''), closeLabel: T(t, 'common.close') }, error) : null,
+    advisorForm,
     newForm,
+    suggestionsSection,
     toolbar,
     editFields,
     h('div', { className: cx('tsDashLayout', editing && 'tsDashLayoutEditing') },

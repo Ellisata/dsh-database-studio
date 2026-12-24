@@ -2,6 +2,7 @@ import { NS, PANEL_ID } from './constants.js'
 import { zh, en } from './locales.js'
 import {
   bindConnectionRpc,
+  bindConversationBridge,
   canBindLocale,
   CLIENT_SERVICE_NAMES,
   injectSlot,
@@ -18,6 +19,7 @@ export const plugin = {
   inject: [...CLIENT_SERVICE_NAMES],
   apply(ctx) {
     bindConnectionRpc(ctx)
+    bindConversationBridge(ctx)
     const slots = readClientService(ctx, 'slots')
     const locale = readClientService(ctx, 'locale')
     if (slots === undefined || locale === undefined) return

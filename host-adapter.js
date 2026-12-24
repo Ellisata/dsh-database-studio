@@ -13,6 +13,10 @@
  * - Services: `ctx.tools`, `ctx.connection` and `ctx.credentials` are read as
  *   direct context properties, with `ctx.get(name)` as a fallback.
  * - Agent tools: `ctx.tools.register(tool)` registers one tool.
+ * - Skills (optional): the skills registry is read through `ctx.get('skills')`
+ *   without being listed in `inject`, so a host without skill support still
+ *   activates this plugin; `skills.register(skill)` registers one embedded
+ *   runtime skill.
  * - Connection RPC: `ctx.connection.rpc.handle(channel, handler)` attaches the
  *   request handler used by the browser client.
  * - Credential store: `readRecord`, `modifyRecord`, `deleteRecord` and the
@@ -28,8 +32,10 @@ import { diagnosticsFor } from './diagnostics.js'
 export const SERVICE_TOOLS = 'tools'
 export const SERVICE_CONNECTION = 'connection'
 export const SERVICE_CREDENTIALS = 'credentials'
+export const SERVICE_SKILLS = 'skills'
 
 export const TOOL_REGISTER_STAGE = 'tools.register'
+export const SKILL_REGISTER_STAGE = 'skills.register'
 export const RPC_HANDLE_STAGE = 'connection.rpc'
 export const CREDENTIALS_SERVICE_STAGE = 'credentials.service'
 
@@ -90,6 +96,50 @@ export function registerAgentTool(ctx, tool) {
     return true
   } catch (error) {
     diagnosticsFor(ctx).record(TOOL_REGISTER_STAGE, error, `tool=${tool.name}`)
+    return false
+  }
+}
+
+/**
+ * Read a service that is intentionally not declared in `inject`: cordis only
+ * exposes injected services as context properties, while `ctx.get(name)` reads
+ * the store without the inject requirement. Plain fake contexts without `get`
+ * expose services as direct properties instead.
+ */
+function readOptionalService(ctx, name) {
+  if (ctx === null || ctx === undefined) return undefined
+  if (typeof ctx.get === 'function') {
+    try {
+      return ctx.get(name)
+    } catch (error) {
+      diagnosticsFor(ctx).record('read-service', error, `service=${name}`)
+      return undefined
+    }
+  }
+  try {
+    return ctx[name]
+  } catch (error) {
+    diagnosticsFor(ctx).record('read-service', error, `service=${name}`)
+    return undefined
+  }
+}
+
+/** Register one embedded runtime skill. Returns false (and records diagnostics) on failure. */
+export function registerAgentSkill(ctx, skill) {
+  const skills = readOptionalService(ctx, SERVICE_SKILLS)
+  if (skills === undefined || skills === null || typeof skills.register !== 'function') {
+    diagnosticsFor(ctx).record(
+      SKILL_REGISTER_STAGE,
+      new Error('skills service is not available'),
+      `skill=${skill.name}`,
+    )
+    return false
+  }
+  try {
+    scopedEffect(ctx, `dsh-database-studio: skill ${skill.name}`, () => skills.register(skill))
+    return true
+  } catch (error) {
+    diagnosticsFor(ctx).record(SKILL_REGISTER_STAGE, error, `skill=${skill.name}`)
     return false
   }
 }

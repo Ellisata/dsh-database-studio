@@ -54,6 +54,26 @@ export function StudioPage(props) {
     return snapshot
   }, [])
 
+  // Suggestions submitted from the AI conversation appear without a manual
+  // refresh when the user returns to the Database Studio page.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+    const refreshOnFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      refresh().catch(() => {})
+    }
+    window.addEventListener('focus', refreshOnFocus)
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+      document.addEventListener('visibilitychange', refreshOnFocus)
+    }
+    return () => {
+      window.removeEventListener('focus', refreshOnFocus)
+      if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+        document.removeEventListener('visibilitychange', refreshOnFocus)
+      }
+    }
+  }, [refresh])
+
   const switchTab = useCallback((next) => {
     if (next === activeTab) return true
     const guard = leaveGuardRef.current

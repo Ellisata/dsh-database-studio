@@ -11,8 +11,8 @@ const clientModules = [
   'runtime', 'constants', 'locales', 'utils', 'host-adapter', 'api', 'chart-model', 'ui', 'charts',
   'use-leave-guard', 'connection-logic', 'connections',
   'thing-model-logic', 'thing-models',
-  'report-logic', 'report-glyph', 'reports',
-  'dashboard-logic', 'dashboard-widget', 'dashboard', 'style', 'page', 'app', 'index',
+  'report-logic', 'report-glyph', 'reports', 'report-suggestions',
+  'dashboard-logic', 'dashboard-widget', 'dashboard', 'dashboard-suggestions', 'style', 'page', 'app', 'index',
 ]
 // Static checks read the authored modules; runtime registration still exercises
 // the generated artifact that DSH actually loads.
@@ -89,10 +89,14 @@ test('client module loads and registers its main panel and sidebar entry', () =>
   assert.equal(main.options.key, 'dsh-database-studio')
   assert.equal(main.options.locale, 'dsh-database-studio')
   assert.equal(typeof main.component, 'function')
+  // A hook dependency array is evaluated during render: referencing a
+  // `const` declared later in the component throws before any UI is drawn.
+  assert.doesNotThrow(() => main.component({ t: (key) => key }))
   const sidebar = registrations.find((entry) => entry.owner === 'sidebar.panellist')
   assert.ok(sidebar)
   assert.equal(sidebar.options.id, 'dsh-database-studio')
   assert.equal(sidebar.options.label(), 'panel')
+  assert.equal(registrations.some((entry) => entry.owner === 'tool.call.toolview'), false)
 
   const keys = new Set()
   for (const match of source.matchAll(/T\(t,\s*['"]([^'"]+)['"]/g)) keys.add(match[1])
@@ -113,6 +117,12 @@ test('client module loads and registers its main panel and sidebar entry', () =>
   assert.deepEqual(missingEn, [])
   assert.match(source, /connectionRpc\.call\(RPC_CHANNEL, RPC_ENDPOINT, payload, signal\)/)
   assert.match(source, /callApi\(RPC_ACTIONS\.REPORTS_RUN, \{ id: report\.id \}, \{ signal: controller\.signal \}\)/)
+  assert.match(source, /callApi\(RPC_ACTIONS\.SUGGESTIONS_ACCEPT, \{ id: suggestion\.id \}\)/)
+  assert.match(source, /callApi\(RPC_ACTIONS\.SUGGESTIONS_DISMISS, \{ id: suggestion\.id \}\)/)
+  assert.match(source, /callApi\(RPC_ACTIONS\.SUGGESTIONS_CLEAR, \{\}\)/)
+  assert.match(source, /callApi\(RPC_ACTIONS\.DASHBOARD_SUGGESTIONS_ACCEPT, \{ id: suggestion\.id \}\)/)
+  assert.match(source, /callApi\(RPC_ACTIONS\.DASHBOARD_SUGGESTIONS_DISMISS, \{ id: suggestion\.id \}\)/)
+  assert.match(source, /callApi\(RPC_ACTIONS\.DASHBOARD_SUGGESTIONS_CLEAR, \{\}\)/)
 })
 
 test('custom dashboard theme controls expose accent, contrast feedback, palette preview and dashboard scope', () => {

@@ -9,12 +9,14 @@ import { filterReports, sortReports } from '../../shared/report-search.js'
 import { React, h, useState, useEffect, useRef, useMemo } from './runtime.js'
 import { T, cx, errorMessage } from './utils.js'
 import { callApi } from './api.js'
-import { confirmDialog } from './host-adapter.js'
+import { confirmDialog, sendPromptToCurrentSession } from './host-adapter.js'
 import { isNumericColumn, resolveFields, resolveScatterFields, resolveHeatmapFields, resolveHistogramField, resolveAlarmFields, resolveStateFields, resolvePieFields } from './chart-model.js'
 import { Icon, Spinner, Banner, EmptyState, Field, Segmented } from './ui.js'
 import { DataView } from './charts.js'
 import { useLeaveGuard } from './use-leave-guard.js'
 import {
+  advisorPrompt,
+  advisorTableScope,
   chartTypeLabel,
   newReportDraft,
   reportDraftFrom,
@@ -22,13 +24,18 @@ import {
   reportUsageFor,
   toggleYFieldSelection,
 } from './report-logic.js'
+import { REPORT_ADVISOR_MAX_TABLES } from '../../shared/report-advisor.js'
 import { ReportTypeGlyph } from './report-glyph.js'
+import { ReportSuggestionsSection } from './report-suggestions.js'
 import { CHART_TYPES as REPORT_CHART_TYPES } from '../../shared/chart-types.js'
+
+const EMPTY_ADVISOR_TABLES = { loading: false, error: '', tables: [], tableCount: 0, truncated: false }
 
 export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab }) {
   const connections = data.connections
   const reports = data.reports
   const dashboards = data.dashboards
+  const suggestions = Array.isArray(data.suggestions) ? data.suggestions : []
   const connectionById = useMemo(() => new Map(connections.map((connection) => [connection.id, connection])), [connections])
   const [editor, setEditor] = useState(null)
   const baselineRef = useRef('')
@@ -43,7 +50,18 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
   const [error, setError] = useState('')
   const [listError, setListError] = useState('')
   const [flash, setFlash] = useState('')
+  const [advisorOpen, setAdvisorOpen] = useState(false)
+  const [advisorConnectionId, setAdvisorConnectionId] = useState('')
+  const [advisorTables, setAdvisorTables] = useState([])
+  const [advisorTablesState, setAdvisorTablesState] = useState(EMPTY_ADVISOR_TABLES)
+  const [advisorTableSearch, setAdvisorTableSearch] = useState('')
+  const [advisorNote, setAdvisorNote] = useState('')
+  const [advisorSending, setAdvisorSending] = useState(false)
+  const [advisorError, setAdvisorError] = useState('')
+  const advisorTablesSeqRef = useRef(0)
+  const advisorTablesAbortRef = useRef(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+  const [suggestionBusy, setSuggestionBusy] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [search, setSearch] = useState('')
   const [filterConnectionId, setFilterConnectionId] = useState('')
@@ -71,6 +89,7 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
   }, [flash])
   useEffect(() => () => {
     if (previewAbortRef.current) previewAbortRef.current.abort()
+    if (advisorTablesAbortRef.current) advisorTablesAbortRef.current.abort()
   }, [])
 
   const resetPreview = () => {
@@ -196,6 +215,161 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
     setRefreshing(true)
     setListError('')
     try { await onRefresh() } catch (err) { setListError(errorMessage(err)) } finally { setRefreshing(false) }
+  }
+  const acceptSuggestion = async (suggestion) => {
+    if (suggestionBusy) return
+    setSuggestionBusy(true)
+    setListError('')
+    setFlash('')
+    try {
+      const saved = await callApi(RPC_ACTIONS.SUGGESTIONS_ACCEPT, { id: suggestion.id })
+      await onRefresh().catch(() => {})
+      setFlash(T(t, 'reports.suggestions.accepted', { name: saved ? saved.name : suggestion.name }))
+    } catch (err) {
+      setListError(errorMessage(err))
+    } finally {
+      setSuggestionBusy(false)
+    }
+  }
+  const dismissSuggestion = async (suggestion) => {
+    if (suggestionBusy) return
+    setSuggestionBusy(true)
+    setListError('')
+    setFlash('')
+    try {
+      await callApi(RPC_ACTIONS.SUGGESTIONS_DISMISS, { id: suggestion.id })
+      await onRefresh().catch(() => {})
+      setFlash(T(t, 'reports.suggestions.dismissed'))
+    } catch (err) {
+      setListError(errorMessage(err))
+    } finally {
+      setSuggestionBusy(false)
+    }
+  }
+  const clearSuggestions = async () => {
+    if (suggestionBusy) return
+    if (!confirmDialog(T(t, 'reports.suggestions.clearConfirm', { count: suggestions.length }))) return
+    setSuggestionBusy(true)
+    setListError('')
+    setFlash('')
+    try {
+      const result = await callApi(RPC_ACTIONS.SUGGESTIONS_CLEAR, {})
+      await onRefresh().catch(() => {})
+      setFlash(T(t, 'reports.suggestions.cleared', { count: result ? result.removed : suggestions.length }))
+    } catch (err) {
+      setListError(errorMessage(err))
+    } finally {
+      setSuggestionBusy(false)
+    }
+  }
+  const cancelAdvisorTables = () => {
+    if (advisorTablesAbortRef.current) {
+      advisorTablesAbortRef.current.abort()
+      advisorTablesAbortRef.current = null
+    }
+    advisorTablesSeqRef.current += 1
+  }
+  const resetAdvisorTables = () => {
+    cancelAdvisorTables()
+    setAdvisorTables([])
+    setAdvisorTablesState(EMPTY_ADVISOR_TABLES)
+    setAdvisorTableSearch('')
+  }
+  const loadAdvisorTables = (connectionId) => {
+    cancelAdvisorTables()
+    const seq = advisorTablesSeqRef.current
+    const connection = connectionById.get(connectionId)
+    setAdvisorTables([])
+    setAdvisorTableSearch('')
+    // TDengine connections are bound to one super table already named in the prompt.
+    if (!connection || connection.kind === 'tdengine') {
+      setAdvisorTablesState(EMPTY_ADVISOR_TABLES)
+      return
+    }
+    const controller = new AbortController()
+    advisorTablesAbortRef.current = controller
+    setAdvisorTablesState({ ...EMPTY_ADVISOR_TABLES, loading: true })
+    callApi(RPC_ACTIONS.CONNECTIONS_TABLES, { connectionId }, { signal: controller.signal })
+      .then((result) => {
+        if (seq !== advisorTablesSeqRef.current || controller.signal.aborted) return
+        const tables = Array.isArray(result && result.tables)
+          ? result.tables.filter((name) => typeof name === 'string' && name !== '')
+          : []
+        const tableCount = result && Number.isFinite(result.tableCount) ? result.tableCount : tables.length
+        setAdvisorTablesState({
+          loading: false,
+          error: '',
+          tables,
+          tableCount,
+          truncated: Boolean(result && result.truncated),
+        })
+      })
+      .catch((err) => {
+        if (seq !== advisorTablesSeqRef.current || controller.signal.aborted || (err && err.name === 'AbortError')) return
+        setAdvisorTablesState({ ...EMPTY_ADVISOR_TABLES, error: errorMessage(err) })
+      })
+      .finally(() => {
+        if (seq === advisorTablesSeqRef.current && advisorTablesAbortRef.current === controller) {
+          advisorTablesAbortRef.current = null
+        }
+      })
+  }
+  const changeAdvisorConnection = (connectionId) => {
+    setAdvisorConnectionId(connectionId)
+    setAdvisorError('')
+    loadAdvisorTables(connectionId)
+  }
+  const toggleAdvisorTable = (name) => {
+    setAdvisorTables((previous) => {
+      if (previous.includes(name)) return previous.filter((item) => item !== name)
+      if (previous.length >= REPORT_ADVISOR_MAX_TABLES) return previous
+      return [...previous, name]
+    })
+  }
+  const openAdvisor = () => {
+    const connectionId = filterConnectionId || (connections[0] ? connections[0].id : '')
+    setAdvisorConnectionId(connectionId)
+    setAdvisorNote('')
+    setAdvisorError('')
+    setFlash('')
+    setListError('')
+    setAdvisorOpen(true)
+    loadAdvisorTables(connectionId)
+  }
+  const closeAdvisor = () => {
+    if (advisorSending) return
+    setAdvisorOpen(false)
+    setAdvisorError('')
+    resetAdvisorTables()
+  }
+  const submitAdvisor = async (event) => {
+    if (event && event.preventDefault) event.preventDefault()
+    if (advisorSending) return
+    const connection = connectionById.get(advisorConnectionId) || connections[0]
+    if (!connection) { setAdvisorError(T(t, 'reports.emptyNoConn')); return }
+    setAdvisorSending(true)
+    setAdvisorError('')
+    const tableScope = connection.kind === 'tdengine' ? [] : advisorTableScope(advisorTables)
+    try {
+      const result = await sendPromptToCurrentSession(advisorPrompt(connection, tableScope, advisorNote, t))
+      if (result.ok) {
+        setAdvisorOpen(false)
+        setAdvisorNote('')
+        resetAdvisorTables()
+        setFlash(T(t, 'reports.advisor.sent', { name: connection.name }))
+      } else if (result.reason === 'no-session') {
+        const detail = typeof result.detail === 'string' && result.detail !== ''
+          ? ` ${T(t, 'reports.advisor.detail', { detail: result.detail })}`
+          : ''
+        setAdvisorError(`${T(t, 'reports.advisor.noSession')}${detail}`)
+      } else if (result.reason === 'failed') {
+        setAdvisorError(T(t, 'reports.advisor.failed', { message: result.message || '' }))
+      } else {
+        setAdvisorError(T(t, 'reports.advisor.unavailable'))
+      }
+    } finally {
+      setAdvisorSending(false)
+    }
   }
 
   if (editor) {
@@ -564,6 +738,69 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
     )
   }
 
+  const advisorConnection = connectionById.get(advisorConnectionId) || null
+  const advisorIsTdengine = advisorConnection ? advisorConnection.kind === 'tdengine' : false
+  const advisorTableQuery = advisorTableSearch.trim().toLowerCase()
+  const visibleAdvisorTables = advisorTableQuery === ''
+    ? advisorTablesState.tables
+    : advisorTablesState.tables.filter((name) => name.toLowerCase().includes(advisorTableQuery))
+  const advisorTableLimitReached = advisorTables.length >= REPORT_ADVISOR_MAX_TABLES
+  const advisorTablePicker = advisorIsTdengine
+    ? (advisorConnection && advisorConnection.superTable
+      ? h('p', { className: 'ts-help' }, T(t, 'reports.advisor.superTableHint', { name: advisorConnection.superTable }))
+      : null)
+    : h('div', { className: 'tsAdvisorTables' },
+      h('div', { className: 'tsAdvisorTablesHead' },
+        h('div', { className: 'ts-label' }, T(t, 'reports.advisor.tables')),
+        advisorTables.length > 0
+          ? h('span', { className: 'tsAdvisorTablesCount' }, T(t, 'reports.advisor.tablesSelected', { count: advisorTables.length }))
+          : null,
+        advisorTables.length > 0
+          ? h('button', {
+            type: 'button', className: 'ts-btn ts-btnSmall',
+            onClick: () => setAdvisorTables([]), disabled: advisorSending,
+          }, T(t, 'reports.advisor.tablesClear'))
+          : null),
+      h('p', { className: 'ts-help' }, T(t, 'reports.advisor.tablesHelp', { max: REPORT_ADVISOR_MAX_TABLES })),
+      advisorTablesState.loading
+        ? h('div', { className: 'tsAdvisorTablesState', role: 'status' },
+          h(Spinner), h('span', null, T(t, 'reports.advisor.tablesLoading')))
+        : advisorTablesState.error
+          ? h('p', { className: 'ts-help tsDangerText' }, T(t, 'reports.advisor.tablesError', { message: advisorTablesState.error }))
+          : advisorTablesState.tables.length === 0
+            ? h('p', { className: 'ts-help' }, T(t, 'reports.advisor.tablesEmpty'))
+            : [
+              advisorTablesState.tables.length > REPORT_ADVISOR_MAX_TABLES
+                ? h('input', {
+                  key: 'search', type: 'search', className: 'ts-input tsAdvisorTablesSearch',
+                  value: advisorTableSearch, disabled: advisorSending,
+                  placeholder: T(t, 'reports.advisor.tablesSearch'),
+                  'aria-label': T(t, 'reports.advisor.tablesSearch'),
+                  onChange: (event) => setAdvisorTableSearch(event.target.value),
+                })
+                : null,
+              h('div', {
+                key: 'grid', className: 'ts-checkGrid tsAdvisorTablesGrid',
+                role: 'group', 'aria-label': T(t, 'reports.advisor.tables'),
+              },
+              visibleAdvisorTables.length === 0
+                ? h('p', { className: 'ts-help' }, T(t, 'reports.advisor.tablesNoMatch'))
+                : visibleAdvisorTables.map((name) => {
+                  const checked = advisorTables.includes(name)
+                  const disabled = advisorSending || (!checked && advisorTableLimitReached)
+                  return h('label', {
+                    key: name,
+                    className: cx('ts-checkPill', checked && 'ts-checkPillOn', !checked && advisorTableLimitReached && 'ts-checkPillDisabled'),
+                  },
+                  h('input', { type: 'checkbox', checked, disabled, onChange: () => toggleAdvisorTable(name) }),
+                  h('span', null, name))
+                })),
+              advisorTablesState.truncated
+                ? h('p', { key: 'truncated', className: 'ts-help' }, T(t, 'reports.advisor.tablesTruncated', { count: advisorTablesState.tableCount }))
+                : null,
+            ],
+    )
+
   return h('section', { className: 'tsSection' },
     h('div', { className: 'tsSectionHead' },
       h('div', null,
@@ -571,6 +808,12 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
         h('p', { className: 'tsSectionSub' }, T(t, 'reports.subtitle')),
       ),
       h('div', { className: 'tsHeadActions' },
+        h('button', {
+          type: 'button', className: 'ts-btn', onClick: openAdvisor,
+          disabled: connections.length === 0 || advisorSending,
+          title: T(t, 'reports.advisor.hint'),
+          'aria-expanded': advisorOpen,
+        }, h(Icon, { name: 'spark', size: 14 }), T(t, 'reports.advisor.action')),
         h('button', { type: 'button', className: 'ts-btn', onClick: refreshList, disabled: refreshing },
           refreshing ? h(Spinner) : h(Icon, { name: 'refresh', size: 14 }), T(t, refreshing ? 'refreshing' : 'refresh')),
         h('button', {
@@ -580,6 +823,43 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab })
     ),
     flash ? h(Banner, { variant: 'success', onClose: () => setFlash(''), closeLabel: T(t, 'common.close') }, flash) : null,
     listError ? h(Banner, { variant: 'error', onClose: () => setListError(''), closeLabel: T(t, 'common.close') }, listError) : null,
+    advisorOpen ? h('form', { className: 'tsAdvisorBar', onSubmit: submitAdvisor },
+      h('div', { className: 'tsAdvisorHead' },
+        h('strong', null, T(t, 'reports.advisor.title')),
+        h('span', { className: 'ts-help' }, T(t, 'reports.advisor.desc'))),
+      advisorError ? h(Banner, { variant: 'error', onClose: () => setAdvisorError(''), closeLabel: T(t, 'common.close') }, advisorError) : null,
+      h('div', { className: 'tsAdvisorFields' },
+        h(Field, { label: T(t, 'reports.advisor.connection'), htmlFor: 'ts-advisor-connection' },
+          h('select', {
+            id: 'ts-advisor-connection', className: 'ts-input ts-select', value: advisorConnectionId,
+            disabled: advisorSending,
+            onChange: (event) => changeAdvisorConnection(event.target.value),
+          },
+          connections.map((connection) => h('option', { key: connection.id, value: connection.id },
+            `${connection.name} · ${T(t, connection.kind === 'tdengine' ? 'conn.kind.tdengine' : 'conn.kind.influxdb3')} · ${connection.database}`)))),
+        h(Field, { label: T(t, 'reports.advisor.note'), htmlFor: 'ts-advisor-note' },
+          h('input', {
+            id: 'ts-advisor-note', className: 'ts-input', type: 'text', value: advisorNote, maxLength: 200,
+            disabled: advisorSending,
+            placeholder: T(t, 'reports.advisor.notePlaceholder'),
+            onChange: (event) => setAdvisorNote(event.target.value),
+          }))),
+      advisorTablePicker,
+      h('div', { className: 'tsAdvisorActions' },
+        h('button', { type: 'button', className: 'ts-btn', onClick: closeAdvisor, disabled: advisorSending },
+          T(t, 'cancel')),
+        h('button', { type: 'submit', className: 'ts-btn ts-btnPrimary', disabled: advisorSending },
+          advisorSending ? h(Spinner) : h(Icon, { name: 'spark', size: 14 }),
+          T(t, advisorSending ? 'reports.advisor.sending' : 'reports.advisor.send')))) : null,
+    h(ReportSuggestionsSection, {
+      suggestions,
+      connectionById,
+      t,
+      busy: suggestionBusy,
+      onAccept: acceptSuggestion,
+      onDismiss: dismissSuggestion,
+      onClear: clearSuggestions,
+    }),
     connections.length > 0 && reports.length > 0 ? h('div', { className: 'tsFilterBar', role: 'search' },
       h('input', {
         type: 'search', className: 'ts-input tsFilterSearch', value: search,

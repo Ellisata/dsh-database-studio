@@ -5,6 +5,7 @@
  */
 
 import { T } from './utils.js'
+import { REPORT_ADVISOR_MAX_TABLES, REPORT_ADVISOR_SKILL_NAME } from '../../shared/report-advisor.js'
 
 const SINGLE_VALUE_CHART_TYPES = Object.freeze([
   'stat', 'gauge', 'tank', 'sparkline', 'histogram', 'heatmap', 'pie', 'donut',
@@ -12,6 +13,49 @@ const SINGLE_VALUE_CHART_TYPES = Object.freeze([
 
 export function chartTypeLabel(t, type) {
   return T(t, `chart.${type}`)
+}
+
+/**
+ * Normalize the optional table scope picked in the advisor form: trimmed,
+ * de-duplicated, non-empty names capped at REPORT_ADVISOR_MAX_TABLES.
+ */
+export function advisorTableScope(tables) {
+  if (!Array.isArray(tables)) return []
+  const seen = new Set()
+  const scope = []
+  for (const table of tables) {
+    if (typeof table !== 'string') continue
+    const name = table.trim()
+    if (name === '' || seen.has(name)) continue
+    seen.add(name)
+    scope.push(name)
+    if (scope.length >= REPORT_ADVISOR_MAX_TABLES) break
+  }
+  return scope
+}
+
+/**
+ * Build the prompt sent to the current AI conversation when the user asks
+ * for report suggestions from a connection. The leading `/name` token makes
+ * the host inject the report-advisor skill deterministically; selected tables
+ * scope the request so the AI skips its own table-picking round trip.
+ */
+export function advisorPrompt(connection, tables, note, t) {
+  const kind = connection?.kind ? T(t, `conn.kind.${connection.kind}`) : ''
+  const base = T(t, 'reports.advisor.prompt', {
+    skill: REPORT_ADVISOR_SKILL_NAME,
+    name: connection?.name || '',
+    connectionId: connection?.id || '',
+    kind,
+    database: connection?.database || '',
+  })
+  const scope = advisorTableScope(tables)
+  const scoped = scope.length > 0
+    ? ` ${T(t, 'reports.advisor.promptTables', { tables: scope.join(T(t, 'reports.advisor.tablesSeparator')) })}`
+    : ''
+  const trimmed = typeof note === 'string' ? note.trim() : ''
+  const noted = trimmed ? ` ${T(t, 'reports.advisor.promptNote', { note: trimmed })}` : ''
+  return `${base}${scoped}${noted}`
 }
 
 /** Draft for a brand-new report; strings are used for numeric inputs. */

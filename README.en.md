@@ -9,12 +9,14 @@ English | [简体中文](README.md)
 
 Adds a database workspace to DeepSeek Harness: connect TDengine 3.x / InfluxDB 3, let the AI query data with read-only SQL tools and save reports, then compose reports into dashboards by dragging.
 
-![Midnight aurora cockpit style preview](docs/cockpit-preview.webp)
+![Midnight aurora cockpit style preview](docs/cockpit-preview.png)
 
 ## Features
 
 - **Connections**: configure and test TDengine 3.x / InfluxDB 3 connections; duplicate connections with credentials copied host-side and never returned to the page; warn about plain `http://` links to non-local hosts.
-- **AI tools**: `db_list_connections`, `db_describe`, `db_query` (read-only SQL), `db_list_reports`, `db_get_report` and `db_save_report`, sharing the host validation and storage logic with the page forms.
+- **AI tools**: `db_list_connections`, `db_describe`, `db_query` (read-only SQL), `db_list_reports`, `db_get_report`, `db_propose_report`, `db_save_report`, `db_list_dashboards`, `db_get_dashboard`, `db_propose_dashboard` and `db_save_dashboard`, sharing the host validation and storage logic with the page forms.
+- **Report advisor skill**: ships a `db-report-advisor` skill (invoke explicitly with `/db-report-advisor`). It profiles the chosen connection or table, applies built-in chart-selection rules to propose reports with evidence-backed reasons, verifies every SQL statement through `db_query`, and submits candidates to the Reports page's "AI suggestions (pending)" area where real chart previews are rendered; reports are saved only after the user confirms. The Reports page also has an **AI report suggestions** button: pick a target connection, optionally add extra instructions, and send the `/db-report-advisor` prompt in a new AI conversation (or the workspace's blank conversation), keeping existing conversations clean; when a new conversation cannot be created it falls back to the current or most recent session, and on hosts without the conversation services the UI tells the user to type the prompt manually.
+- **Dashboard advisor skill**: ships a `db-dashboard-advisor` skill (invoke explicitly with `/db-dashboard-advisor`) that only composes saved reports, proposes dashboard plans under the 12-column grid, chart-size, theme and refresh-interval rules, and submits them to the Dashboards page's "AI dashboard suggestions (pending)" area where real previews are rendered; dashboards are saved only after the user confirms. The Dashboards page also has an **AI dashboard suggestions** button that lets the user scope up to 12 saved reports plus extra instructions and sends the `/db-dashboard-advisor` prompt in a new AI conversation.
 - **Reports and charts**: write read-only SQL, run a live query preview and save reports; the reports page and dashboard report drawer support keyword search over name/description/SQL plus connection and chart-type filters, sorted by last update or name; 19 chart types, all rendered with hand-written SVG and no charting library dependency.
 - **Drag-and-drop dashboards**: 12-column grid for dragging, moving, swapping and resizing widgets; classic light, four light presets, five cockpit aurora styles and advanced custom colors; optional per-dashboard auto-refresh interval.
 - **Thing models and code dictionaries**: configure thing-model OpenAPI sources, transform responses with field mapping or JSONata into a fixed shape, and sync them into a per-connection code dictionary; `thing_model_code` and `property_code` result columns display Chinese names.
@@ -30,8 +32,8 @@ In DSH open **Plugins > Add plugin** and enter the GitHub repository address `ht
 
 **Option 2: Download the release zip (no Node.js needed, installs offline)**
 
-1. Download `dsh-database-studio-<version>.zip` from [Releases](https://github.com/Ellisata/dsh-database-studio/releases/latest) (runtime dependencies are bundled, so it installs offline).
-2. Unzip it anywhere; you get a `dsh-database-studio-<version>/` folder.
+1. Download `dsh-database-studio-<version>.zip` or `dsh-database-studio-<version>-offline.tar.gz` from [Releases](https://github.com/Ellisata/dsh-database-studio/releases/latest) (same contents; runtime dependencies are bundled, so both install offline).
+2. Unzip/untar it anywhere; you get a `dsh-database-studio-<version>/` folder.
 3. In DSH open **Plugins > Add plugin** and select that folder (or use `plugin_manager` `install_bundle` to install it as a local plugin bundle). It affects every session in the profile.
 
 **Option 3: Install from npm**
@@ -57,6 +59,8 @@ After installing and enabling the plugin, click **Database Studio** in the left 
 3. **Dashboards**: create a dashboard, enter edit mode and drag reports from the left drawer onto grid cells; drag to move, swap positions and resize, choose a style and auto-refresh interval, then click **Finish and save**.
 4. **Thing models**: configure thing-model OpenAPI sources, test them, and sync them into a data connection's code dictionary.
 5. Talk to the AI agent directly, for example: "Use Database Studio to look at the configured meter data, compute yesterday's hourly average voltage and show me the trend". The AI calls `db_list_connections` → `db_describe` → `db_query`; it can call `db_save_report` when you want a draggable chart saved.
+6. Ask the AI for report suggestions: on the **Reports** tab click **AI report suggestions**, pick the target connection (InfluxDB 3 connections can also pick up to 8 tables from the database to scope the request; leave empty and the AI chooses) — optionally add extra instructions — and click **Send to AI conversation**; the plugin starts a new AI conversation with the `/db-report-advisor` prompt, where the AI inspects the table structure and data distribution and proposes chart types, SQL and a "why it fits" reason, submitting candidates to the Reports page's "AI suggestions (pending)" area — there you see a real chart preview for each suggestion and click **Save as report** to turn it into a saved report. You can also type `/db-report-advisor` directly in the conversation.
+7. Ask the AI for dashboard suggestions: on the **Dashboards** tab click **AI dashboard suggestions**, optionally pick up to 12 saved reports (leave empty and the AI chooses) and add extra instructions, then click **Send to AI conversation**; the plugin starts a new AI conversation with the `/db-dashboard-advisor` prompt, where the AI proposes a dashboard name, theme, refresh interval, widget list and layout reasons, submitting candidates to the Dashboards page's "AI dashboard suggestions (pending)" area — there you see a live preview of every widget and click **Save as dashboard** to turn the plan into a saved dashboard. You can also type `/db-dashboard-advisor` directly in the conversation.
 
 See [docs/guide.en.md](docs/guide.en.md) for per-chart options, thing-model pagination details and examples, and dashboard layout/colors/auto-refresh rules.
 
@@ -77,8 +81,18 @@ Enter the HTTP(S) base address; endpoint suffixes added by mistake are stripped 
 - `db_list_reports`: searches saved reports by keyword (name, description, SQL, chart type, connection name/database), connection and chart type; returns metadata and last-updated time without SQL bodies.
 - `db_get_report`: reads one report's full configuration and read-only SQL by id, so existing reports can be reused or edited.
 - `db_save_report`: saves a confirmed query as a report for the user to drag into a dashboard; supports all 19 chart types.
+- `db_propose_report`: submits a validated report suggestion to the Reports page's "AI suggestions (pending)" area (same chart configuration as `db_save_report`; `description` holds the reason), where the user sees a real chart preview and confirms saving; stores only a pending suggestion, never a saved report.
+- `db_list_dashboards`: lists saved dashboards with id, name, description, theme, refresh interval, widget count, referenced report ids / names and connections.
+- `db_get_dashboard`: reads one dashboard's full layout (widget coordinates and sizes) plus a report-id-to-name map by id.
+- `db_propose_dashboard`: submits a dashboard plan (name, theme, refresh interval, `widgets` referencing saved report ids) to the Dashboards page's "AI dashboard suggestions (pending)" area, where a real preview is rendered; stores only a pending suggestion, never a saved dashboard.
+- `db_save_dashboard`: saves a dashboard plan as a real dashboard only after explicit user confirmation.
 
 AI tools and page forms share the same host validation and storage logic. Tool results never contain plaintext credentials; only the host service uses credentials internally to reach configured data sources.
+
+## Skills for the AI
+
+- `db-report-advisor`: recommends reports for the connection or table the user selected. The skill is registered as an embedded runtime skill on the host skills service (not listed in `inject`, so the plugin still activates when the host lacks skill support); the model can load it automatically and users can invoke `/db-report-advisor` explicitly. It orchestrates the tools above: inspect columns with `db_describe`, profile the table with a few aggregate queries, check `db_list_reports` to skip existing reports, then apply the built-in chart-selection rules. Every candidate SQL statement must pass `db_query` before it is recommended and is submitted through `db_propose_report` to the Reports page's "AI suggestions (pending)" area (up to 8), where the user sees real chart previews and confirms saving; each "why it fits" reason cites observed field types, dimension cardinality, time span or thing-model display names. It never calls `db_save_report` without explicit user confirmation.
+- `db-dashboard-advisor`: recommends dashboard plans from saved reports. It only composes saved reports (no SQL generation, no fabricated `reportId`): inventories reports with `db_list_reports` / `db_get_report`, avoids duplicating existing dashboards with `db_list_dashboards` / `db_get_dashboard`, then arranges widgets under the 12-column grid and per-chart size table, theme and refresh-interval rules. Each candidate is submitted through `db_propose_dashboard` to the Dashboards page's "AI dashboard suggestions (pending)" area (up to 3 candidates, at most 12 widgets each) with reasons citing report names, chart types, connections and layout trade-offs. It never calls `db_save_dashboard` without explicit user confirmation.
 
 ## Data directory configuration
 
