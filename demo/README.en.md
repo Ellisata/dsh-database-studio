@@ -2,6 +2,8 @@
 
 A **fixed-seed** smart-meter dataset that walks through “connect → read-only queries → AI report suggestions → dashboard → thing-model Chinese labels” on your machine in a few minutes.
 
+Watch the [30-second feature demo](../docs/demo-30s.gif) (GIF): dashboard overview → read-only SQL preview → AI dashboard suggestions → drag-to-swap cards.
+
 | Item | Value |
 | --- | --- |
 | Time range | 2026-12-17 00:00Z .. 2026-12-23 23:55Z (7 days, one point every 5 minutes) |

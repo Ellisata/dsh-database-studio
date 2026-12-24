@@ -2,6 +2,8 @@
 
 This document supplements [README](../README.en.md): the full workflow, thing-model configuration, dashboard layout/colors/auto-refresh, data directory migration, security boundaries and development notes.
 
+Watch the [30-second feature demo](demo-30s.gif) (GIF): dashboard overview → read-only SQL preview → AI dashboard suggestions → drag-to-swap cards.
+
 ## Workflow
 
 1. Open **Database Studio → Connections → Add connection**, choose the database type, and fill in the address, database and (for TDengine) the username; TDengine also takes an optional default super table (leave blank for none). TDengine connections are database-level and can query any super or child table in the database; the default super table is only the first choice for schema description and AI report suggestions. Click **Test connection** to verify the address, authentication and (when configured) default super-table access before saving.

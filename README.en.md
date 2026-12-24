@@ -9,6 +9,10 @@ English | [简体中文](README.md)
 
 Adds a **time-series database workspace** to DeepSeek Harness: connect TDengine 3.x / InfluxDB 3, let the AI query data with read-only SQL tools and save reports, then compose reports into dashboards by dragging.
 
+![Database Studio 30-second feature demo: dashboard overview, read-only SQL preview, AI dashboard suggestions, and drag-to-swap cards](docs/demo-30s.gif)
+
+_30-second GIF (~9.5 MB): dashboard overview → read-only SQL preview → AI dashboard suggestions → drag-to-swap cards. (UI in Chinese.)_
+
 ## How it differs from dsh-db-studio
 
 `dsh-db-studio` and this plugin target different databases and tasks; this plugin is neither a replacement nor a fork, and both can be installed side by side:

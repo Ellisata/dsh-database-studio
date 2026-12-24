@@ -10,10 +10,12 @@ each release, followed by English entries.
 
 ### 新增
 
+- **30 秒功能演示动图**：新增 `docs/demo-30s.gif`（1120×800，30 秒，约 9.5 MB），覆盖看板总览、只读 SQL 查询预览、AI 推荐看板与拖拽互换卡片；中英文 README 首屏已嵌入，详细说明与演示数据集文档已添加链接。
 - **看板模板导出 / 导入（静态只读分享）**：看板页顶部新增「导出模板」与「导入模板」。导出生成脱敏的 `*.dashboard-template.json`（格式 `dsh-database-studio.dashboard-template`，版本 1），只包含连接占位符（名称、类型、数据库、默认超级表）、被引用报表的只读 SQL 与图表配置、12 列网格布局和主题，不含密码、Token、连接地址、用户名或本地实体 id。导入支持粘贴 JSON 或选择文件，先只读预览报表 SQL 与连接占位符，再把每个占位符绑定到本机同类已有连接；导入在单个事务中重新校验只读 SQL 与图表/布局并新建独立报表和看板，忽略模板中的凭据类额外字段，绝不创建或修改连接与凭据。新增 `dashboards.export` / `dashboards.import` RPC；共享规则位于 `shared/dashboard-template.js`，宿主逻辑位于 `lib/dashboard-template.js`，连接匹配建议在导入预览中自动预选。
 
 ### Added
 
+- **30-second demo GIF**: add `docs/demo-30s.gif` (1120×800, 30 seconds, ~9.5 MB) covering the dashboard overview, live read-only SQL preview, AI dashboard suggestions and drag-to-swap cards; embedded at the top of both READMEs and linked from the detailed guide and demo docs.
 - **Dashboard template export / import (static read-only sharing)**: the Dashboards tab adds **Export template** and **Import template**. Export writes a sanitized `*.dashboard-template.json` (format `dsh-database-studio.dashboard-template`, version 1) holding only connection placeholders (name, kind, database, default super table), referenced reports' read-only SQL and chart configuration, 12-column grid layout and theme — no password, token, connection address, username or local entity id. Import accepts pasted JSON or a file, previews report SQL and connection placeholders read-only, then binds each placeholder to an existing same-kind local connection; import re-validates read-only SQL, chart config and layout in one transaction, creates independent reports and a dashboard, ignores credential-like extra fields, and never creates or modifies connections or credentials. Adds `dashboards.export` / `dashboards.import` RPC actions; shared format rules live in `shared/dashboard-template.js`, host logic in `lib/dashboard-template.js`, and the import preview suggests local connection bindings automatically.
 
 ## [0.1.2] - 2026-12-24

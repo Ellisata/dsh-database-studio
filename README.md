@@ -9,6 +9,8 @@
 
 为 DeepSeek Harness 增加一个**时序数据库工作台**：连接 TDengine 3.x / InfluxDB 3，让 AI 使用只读 SQL 工具查数并保存报表，再通过拖拽把报表组成看板。
 
+![数据库工作台 30 秒功能演示：看板总览、只读 SQL 查询预览、AI 推荐看板、拖拽互换卡片](docs/demo-30s.gif)
+
 ## 和 dsh-db-studio 的区别
 
 `dsh-db-studio` 与本插件面向不同的数据库和任务，不是替代关系，也不是它的分支，可以同时安装：
@@ -33,8 +35,6 @@ node demo/seed.mjs                                 # 写入数据、校验行数
 ```
 
 在 DSH 中打开 **数据库工作台 → 连接 → 添加连接**，照终端打印的参数填写并「测试连接」，然后在 **报表** 页点「AI 推荐报表」、在 **看板** 页点「AI 推荐看板」。完整步骤、TDengine 参数、示例提示词和物模型演示接口见 [demo/README.md](demo/README.md)。
-
-![深蓝物联驾驶舱的星云极光风格预览](docs/cockpit-preview.png)
 
 ## 功能
 
