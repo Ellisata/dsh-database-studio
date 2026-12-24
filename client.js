@@ -9815,17 +9815,21 @@ ${formatValue(value)}`;
 .tsModelSyncRow .ts-field { flex: 1 1 220px; }
 .tsModelSourceCard .tsMetaGrid { min-height: 60px; }
 .tsModelSourceCard .ts-help { margin: 0; }
-/* Connection cards share the square report-card footprint so the grid reads as even tiles. */
-.tsConnectionGrid { gap: 12px 8px; align-items: stretch; }
+/* Connection cards share the square report-card footprint so the grid reads as even tiles.
+   Columns are capped at the same 320px as the square card; with 1fr tracks wider than 320px the
+   aspect-ratio card still shrinks to 320px wide and leaves a wide gap before the next card. */
+.tsConnectionGrid { grid-template-columns: repeat(auto-fill, minmax(0, 320px)); justify-content: start; gap: 8px; align-items: stretch; }
 .tsConnectionGrid > .tsConnectionCard { aspect-ratio: 1 / 1; max-height: 320px; }
 .tsReportMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--ts-ui-label-secondary); font-size: 12px; }
 .tsConnectionName { overflow-wrap: anywhere; }
 .tsDot { opacity: 0.6; }
 .tsSqlSnippet { margin: 0; max-height: 104px; padding: 10px 12px; overflow: auto; border: 1px solid var(--ts-ui-border-l1); border-radius: 8px; background: var(--ts-ui-bg-base); color: var(--ts-ui-label-secondary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre; tab-size: 2; }
 /* Report library cards: an accent glyph, a calm hierarchy and a compact SQL preview. */
-.tsReportGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr)); gap: 12px 8px; align-items: stretch; }
+.tsReportGrid { gap: 8px; align-items: stretch; }
 .tsReportCard { --ts-report-accent: var(--ts-ui-brand-primary); --ts-card-accent: var(--ts-report-accent); --ts-report-ink: color-mix(in srgb, var(--ts-report-accent) 58%, var(--ts-ui-label-primary)); position: relative; gap: 13px; padding: 18px 20px 20px; overflow: hidden; }
-/* Saved report cards use a square footprint so the library reads as even tiles; suggestion cards hold a fixed-height chart preview and stay auto-height. */
+/* Saved report cards use a square footprint so the library reads as even tiles; suggestion cards hold a fixed-height chart preview and stay auto-height.
+   Like connection cards, saved-report columns are capped at the square card's 320px so tiles fill their columns instead of leaving wide gaps. */
+.tsReportGrid:not(.tsSuggestionGrid) { grid-template-columns: repeat(auto-fill, minmax(0, 320px)); justify-content: start; }
 .tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard { aspect-ratio: 1 / 1; max-height: 320px; }
 .tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsSqlBlock { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
 .tsReportGrid:not(.tsSuggestionGrid) > .tsReportCard .tsSqlSnippet { flex: 1 1 auto; min-height: 0; }
