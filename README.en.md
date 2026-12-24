@@ -78,6 +78,7 @@ The plugin declares its supported DSH version range via `engines.dsh` in `packag
 
 | Plugin version | Required DSH version | Node.js | Notes |
 |---|---|---|---|
+| `0.1.2` | `^0.3.0-rc.4` | `>=22.13` | Adds the demo environment, custom dictionary columns and manual entries, and database-level TDengine connections |
 | `0.1.1` | `^0.3.0-rc.4` | `>=22.13` | Adds the AI report / dashboard advisor skills and tools |
 | `0.1.0` | `^0.3.0-rc.4` | `>=22.13` | First public release |
 
