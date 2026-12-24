@@ -1,6 +1,6 @@
 {
   "name": "dsh-database-studio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Database studio for DeepSeek Harness: connect TDengine 3.x and InfluxDB 3, give the AI read-only query tools, and build drag-and-drop report dashboards.",
   "license": "MIT",
   "author": "Ellisata",
