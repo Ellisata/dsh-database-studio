@@ -944,7 +944,7 @@
     "reports.field.connectionPlaceholder": "\u8BF7\u9009\u62E9\u6570\u636E\u8FDE\u63A5",
     "reports.field.chartType": "\u56FE\u8868\u7C7B\u578B",
     "reports.field.sql": "\u53EA\u8BFB SQL",
-    "reports.field.sqlHelp": "\u4EC5\u5141\u8BB8\u5355\u6761\u53EA\u8BFB\u8BED\u53E5\uFF08SELECT / WITH / SHOW / DESCRIBE\uFF09\u3002TDengine \u8FDE\u63A5\u6309\u6570\u636E\u5E93\u8BBF\u95EE\uFF0C\u53EF\u67E5\u8BE2\u5E93\u4E2D\u4EFB\u610F\u8D85\u7EA7\u8868\u6216\u5B50\u8868\u3002\u5E94\u7528\u5C42\u6821\u9A8C\u4E0D\u9650\u5236\u8868\u8303\u56F4\u3001JOIN \u6216\u5B50\u67E5\u8BE2\uFF0C\u8BF7\u4F7F\u7528\u6700\u5C0F\u6743\u9650\u7684\u53EA\u8BFB\u6570\u636E\u5E93\u8D26\u53F7\u3002",
+    "reports.field.sqlHelp": "\u4EC5\u5141\u8BB8\u5355\u6761\u53EA\u8BFB\u8BED\u53E5\uFF08SELECT / WITH / SHOW / DESCRIBE\uFF09\u3002TDengine \u8FDE\u63A5\u6309\u6570\u636E\u5E93\u8BBF\u95EE\uFF0C\u53EF\u67E5\u8BE2\u5E93\u4E2D\u4EFB\u610F\u8D85\u7EA7\u8868\u6216\u5B50\u8868\u3002\u65F6\u5E8F\u67E5\u8BE2\u8BF7\u5728 WHERE \u4E2D\u9650\u5B9A\u65F6\u95F4\u8303\u56F4\uFF08\u5982 TDengine \u7684 WHERE ts >= NOW() - 24h\u3001InfluxDB 3 \u7684 WHERE time >= now() - INTERVAL '24 hours'\uFF09\uFF1A\u65E2\u6CA1\u6709\u65F6\u95F4\u6761\u4EF6\u4E5F\u6CA1\u6709\u9876\u5C42 LIMIT \u7684\u67E5\u8BE2\u4F1A\u88AB\u62E6\u622A\uFF0C\u53EA\u6709 LIMIT \u65F6\u4F1A\u63D0\u793A\u7F3A\u5C11\u65F6\u95F4\u6761\u4EF6\uFF1B\u5355\u6B21\u67E5\u8BE2 20 \u79D2\u8D85\u65F6\uFF0C\u4E0D\u652F\u6301 {{start}} \u7B49\u6A21\u677F\u5360\u4F4D\u7B26\uFF0C\u6301\u7EED\u5237\u65B0\u7684\u62A5\u8868\u8BF7\u4F7F\u7528\u76F8\u5BF9\u65F6\u95F4\u8868\u8FBE\u5F0F\u3002\u5E94\u7528\u5C42\u6821\u9A8C\u4E0D\u9650\u5236\u8868\u8303\u56F4\u3001JOIN \u6216\u5B50\u67E5\u8BE2\uFF0C\u8BF7\u4F7F\u7528\u6700\u5C0F\u6743\u9650\u7684\u53EA\u8BFB\u6570\u636E\u5E93\u8D26\u53F7\u3002",
     "reports.field.sqlPlaceholderTd": "SELECT _wstart AS ts, AVG(temp) AS avg_temp\nFROM meters\nWHERE ts >= NOW() - 24h\nINTERVAL(1h)\nORDER BY ts",
     "reports.field.sqlPlaceholderInflux": "SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(value) AS avg_value\nFROM cpu\nWHERE time >= now() - INTERVAL '24 hours'\nGROUP BY 1\nORDER BY 1",
     "reports.field.xField": "\u6A2A\u8F74 / \u65F6\u95F4\u5217",
@@ -997,6 +997,7 @@
     "reports.previewMeta": "{rows} \u884C \xB7 {ms} ms",
     "reports.previewTruncated": "\u7ED3\u679C\u8F83\u591A\uFF0C\u4EC5\u663E\u793A\u524D {rows} \u884C\u3002",
     "reports.previewStale": "SQL \u5DF2\u4FEE\u6539\uFF0C\u4E0B\u9762\u662F\u4E0A\u4E00\u6B21\u67E5\u8BE2\u7684\u9884\u89C8\u3002\u8BF7\u91CD\u65B0\u8FD0\u884C\u3002",
+    "reports.previewWarnings": "\u67E5\u8BE2\u63D0\u793A",
     "reports.suggestions.title": "AI \u63A8\u8350\uFF08\u5F85\u786E\u8BA4\uFF09",
     "reports.suggestions.help": "AI \u6839\u636E\u8868\u7ED3\u6784\u4E0E\u6570\u636E\u753B\u50CF\u63A8\u8350\u7684\u62A5\u8868\uFF1B\u8FD9\u91CC\u76F4\u63A5\u663E\u793A\u771F\u5B9E\u67E5\u8BE2\u7ED3\u679C\u7684\u56FE\u8868\u9884\u89C8\uFF0C\u786E\u8BA4\u540E\u624D\u4F1A\u4FDD\u5B58\u4E3A\u6B63\u5F0F\u62A5\u8868\u3002",
     "reports.suggestions.accept": "\u4FDD\u5B58\u4E3A\u62A5\u8868",
@@ -1611,7 +1612,7 @@
     "reports.field.connectionPlaceholder": "Choose a data connection",
     "reports.field.chartType": "Chart type",
     "reports.field.sql": "Read-only SQL",
-    "reports.field.sqlHelp": "One read-only statement (SELECT / WITH / SHOW / DESCRIBE) is allowed. TDengine connects at the database level and can query any super or child table in it. This is an application check, not table-scope, JOIN or subquery isolation; use a least-privilege read-only database account.",
+    "reports.field.sqlHelp": "One read-only statement (SELECT / WITH / SHOW / DESCRIBE) is allowed. TDengine connects at the database level and can query any super or child table in it. Bound time-series queries with a WHERE time condition (TDengine: WHERE ts >= NOW() - 24h; InfluxDB 3: WHERE time >= now() - INTERVAL '24 hours'): queries with neither a time condition nor a top-level LIMIT are rejected, LIMIT-only queries get a missing-time-range warning, each query times out after 20 seconds, and template placeholders such as {{start}} are rejected. Use relative time expressions for reports that refresh. This is an application check, not table-scope, JOIN or subquery isolation; use a least-privilege read-only database account.",
     "reports.field.sqlPlaceholderTd": "SELECT _wstart AS ts, AVG(temp) AS avg_temp\nFROM meters\nWHERE ts >= NOW() - 24h\nINTERVAL(1h)\nORDER BY ts",
     "reports.field.sqlPlaceholderInflux": "SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(value) AS avg_value\nFROM cpu\nWHERE time >= now() - INTERVAL '24 hours'\nGROUP BY 1\nORDER BY 1",
     "reports.field.xField": "X / time column",
@@ -1664,6 +1665,7 @@
     "reports.previewMeta": "{rows} rows \xB7 {ms} ms",
     "reports.previewTruncated": "Only the first {rows} rows are shown.",
     "reports.previewStale": "The SQL changed. This is the previous preview; run it again.",
+    "reports.previewWarnings": "Query notes",
     "reports.suggestions.title": "AI suggestions (pending)",
     "reports.suggestions.help": "Reports suggested by the AI from the table structure and data profile; real chart previews are rendered from live query results and nothing is saved until you confirm.",
     "reports.suggestions.accept": "Save as report",
@@ -7914,6 +7916,7 @@ ${formatValue(value)}`;
         names.map((name) => h("option", { key: name, value: name }, name))
       );
       const stale = previewResult !== null && (previewSql !== editor.sql || previewConnectionId !== editor.connectionId);
+      const previewWarnings = previewResult && Array.isArray(previewResult.warnings) ? previewResult.warnings.filter((warning) => warning && typeof warning.message === "string" && warning.message) : [];
       const toggleY = (name) => {
         const next = toggleYFieldSelection(editor.yFields, colNames, effectiveYNames, name);
         if (next) updateEditor({ yFields: next });
@@ -8419,6 +8422,12 @@ ${formatValue(value)}`;
             ),
             stale ? h("div", { className: "tsStaleNote", role: "status" }, h(Icon, { name: "refresh", size: 13 }), T(t, "reports.previewStale")) : null,
             previewError ? h(Banner, { variant: "error" }, previewError) : null,
+            !stale && previewWarnings.length > 0 ? h(
+              "div",
+              { className: "tsStaleNote", role: "status", "aria-label": T(t, "reports.previewWarnings") },
+              h(Icon, { name: "spark", size: 13 }),
+              h("div", null, previewWarnings.map((warning, index) => h("div", { key: warning.code || index }, warning.message)))
+            ) : null,
             h(
               "div",
               { className: "tsPreviewBody" },

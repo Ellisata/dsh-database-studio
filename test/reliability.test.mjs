@@ -346,7 +346,7 @@ test('a service preview abort reaches the outbound database request', async () =
     })
     const controller = new AbortController()
     const pending = service.previewQuery(
-      { connectionId: connection.id, sql: 'SELECT * FROM meters' },
+      { connectionId: connection.id, sql: 'SELECT * FROM meters WHERE ts >= NOW() - 24h' },
       { signal: controller.signal, maxRows: 10 },
     )
     await arrived

@@ -116,10 +116,10 @@ TDengine 连接按数据库建立，可查询库中任意超级表或子表；�
 
 - `db_list_connections`：列出连接 id、名称、类型、数据库和 TDengine 可选的默认超级表；不返回密码或 Token。
 - `db_describe`：不传 `table` 时查看 TDengine 默认超级表的字段（未配置默认超级表则列出库中超级表），或列出 InfluxDB 3 的用户表；传 `table` 时返回该表字段。
-- `db_query`：执行单条只读 SQL，返回 `columns`、`rows`、`rowCount`、`truncated`、`elapsedMs`；最多返回 200 行（可传 `maxRows` 1–200）。
+- `db_query`：执行单条只读 SQL，返回 `columns`、`rows`、`rowCount`、`truncated`、`elapsedMs` 和可选的 `warnings` 提示；最多返回 200 行（可传 `maxRows` 1–200），单次查询 20 秒超时。扫描时序表时必须用 `WHERE` 限定时间范围（TDengine 如 `ts >= NOW() - 24h`，InfluxDB 3 如 `time >= now() - INTERVAL '24 hours'`）；既没有时间条件也没有顶层 `LIMIT` 的查询会被拒绝（`sql-time-range`），只有 `LIMIT` 时会返回 `time-range-missing` 提示，固定日期范围会返回 `time-range-absolute` 提示；`{{start}}`、`:start` 等模板占位符会被 `sql-placeholder` 拒绝。
 - `db_list_reports`：按关键词（名称、说明、SQL、图表类型、连接名/库名）、连接和图表类型检索已保存的报表，返回元数据与最近更新时间，不返回 SQL 正文。
 - `db_get_report`：按报表 id 读取完整配置与只读 SQL，便于复用或修改已有报表。
-- `db_save_report`：把已确认的查询保存为报表，供用户随后拖进看板；支持全部 19 种图表类型。
+- `db_save_report`：把已确认的查询保存为报表，供用户随后拖进看板；支持全部 19 种图表类型。保存的 SQL 必须带时间范围（推荐 `ts >= NOW() - 24h` / `time >= now() - INTERVAL '24 hours'` 这类相对时间，报表才能持续刷新），无时间条件且无 `LIMIT` 或含模板占位符的 SQL 会被拒绝。
 - `db_propose_report`：把已验证的推荐报表提交到「报表」页的「AI 推荐（待确认）」区域（参数与 `db_save_report` 的图表配置一致，`description` 写推荐原因），用户在报表页直接看到真实图表预览并确认保存；只写入待确认推荐，不保存正式报表。
 - `db_list_dashboards`：列出已保存看板的 id、名称、说明、主题、刷新间隔、组件数量、引用的报表 id / 名称和涉及连接。
 - `db_get_dashboard`：按看板 id 读取完整布局（组件坐标与尺寸）和报表名称映射。
@@ -130,7 +130,7 @@ AI 工具和页面表单调用同一套宿主校验与存储逻辑。工具结�
 
 ## 给 AI 的技能
 
-- `db-report-advisor`：根据用户选定的数据连接或表推荐报表。技能内容随插件内置注册到宿主 skills 服务（不进入 `inject`，宿主缺少 skills 服务时插件仍可正常启用），模型可自动加载，用户也可用 `/db-report-advisor` 显式调用。它编排上面的工具：先用 `db_describe` 看字段、用少量聚合查询做画像、用 `db_list_reports` 排除已有报表，再按内置的图表选择规则给出候选，每条 SQL 必须经 `db_query` 实际验证后才推荐，并用 `db_propose_report` 提交到「报表」页的「AI 推荐（待确认）」区（最多 8 条），用户在页面里看到真实图表预览后确认保存，再引用字段类型、维度基数、时间跨度或物模型中文名说明「为什么适合」。未经用户明确确认不会调用 `db_save_report`。
+- `db-report-advisor`：根据用户选定的数据连接或表推荐报表。技能内容随插件内置注册到宿主 skills 服务（不进入 `inject`，宿主缺少 skills 服务时插件仍可正常启用），模型可自动加载，用户也可用 `/db-report-advisor` 显式调用。它编排上面的工具：先用 `db_describe` 看字段、用少量聚合查询做画像、用 `db_list_reports` 排除已有报表，再按内置的图表选择规则给出候选，每条 SQL 必须经 `db_query` 实际验证后才推荐，并用 `db_propose_report` 提交到「报表」页的「AI 推荐（待确认）」区（最多 8 条），用户在页面里看到真实图表预览后确认保存，再引用字段类型、维度基数、时间跨度或物模型中文名说明「为什么适合」。技能明确要求每条 SQL 带相对时间条件（TDengine `WHERE ts >= NOW() - 24h`、InfluxDB 3 `WHERE time >= now() - INTERVAL '24 hours'`），不使用固定日期或 `{{start}}` 等模板占位符，超时后先缩小范围再重试。未经用户明确确认不会调用 `db_save_report`。
 - `db-dashboard-advisor`：根据已保存报表推荐看板方案。只编排已保存报表（不生成 SQL、不编造 `reportId`），先用 `db_list_reports` / `db_get_report` 盘点报表，用 `db_list_dashboards` / `db_get_dashboard` 避免与现有看板重复；再按 12 列网格与图表类型尺寸表、主题和刷新间隔规则编排组件，每条候选调用 `db_propose_dashboard` 提交到「看板」页的「AI 推荐看板（待确认）」区（一次最多 3 个候选、每个最多 12 个组件），并用报表名称、图表类型、连接和布局取舍说明理由。未经用户明确确认不会调用 `db_save_dashboard`。
 
 ## 数据目录配置
@@ -151,7 +151,7 @@ AI 工具和页面表单调用同一套宿主校验与存储逻辑。工具结�
 
 - 凭据只写入 DSH 凭据库，插件 SQLite 状态库与浏览器回传只保存 `hasSecret` / `hasApiKey` 标志，不保存密码、Token 或 OpenAPI 密钥。导出的看板模板同样只包含连接占位符（名称、类型、数据库、默认超级表）与只读 SQL、布局、主题；导入时忽略模板中的任何额外字段，SQL 仍按绑定连接做只读校验，且不会创建或修改连接。
 - 只读 SQL 预检使用词法分析确认单条只读语句，阻止 `SELECT INTO` 和 `WITH` 中的写语句；TDengine 连接按数据库访问，可查询库中任意超级表或子表，读取范围最终由数据库账号权限约束。
-- 单次查询 20 秒超时、测试连接 10 秒超时，页面与工具返回行数有上限；页面预览、看板组件和 AI 工具共用查询协调器（合并相同请求、最多 4 个并发、可取消）。
+- 时序查询护栏：单次查询 20 秒超时、测试连接 10 秒超时；扫描普通时序表但既没有时间条件也没有顶层 `LIMIT` 的查询会被拦截（`sql-time-range`），只有 `LIMIT` 时会提示 `time-range-missing`，固定日期范围会提示 `time-range-absolute`；SQL 不支持 `{{start}}` 等模板占位符（`sql-placeholder`），报表应使用相对时间表达式（TDengine `WHERE ts >= NOW() - 24h`，InfluxDB 3 `WHERE time >= now() - INTERVAL '24 hours'`）。详见 [docs/guide.md](docs/guide.md#时序查询护栏)。页面预览、看板组件和 AI 工具共用查询协调器（合并相同请求、最多 4 个并发、可取消）。
 - 这些是应用层防护，不是数据库权限边界；真实部署应为插件使用的数据库账号授予最小只读权限。路由依赖 DSH 凭据与鉴权，不实现独立鉴权层。
 
 更多安全与存储细节见 [docs/guide.md](docs/guide.md#安全与边界)。

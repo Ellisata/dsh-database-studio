@@ -172,7 +172,7 @@ test('agent tools list connections, describe, query, and save a report through o
   }, exec), /只读/)
   // Database-level TDengine connection: other super tables are in scope.
   const other = await tools.get('db_query').execute({
-    connectionId: 'conn-test', sql: 'SELECT * FROM other', maxRows: 5,
+    connectionId: 'conn-test', sql: 'SELECT * FROM other LIMIT 5', maxRows: 5,
   }, exec)
   assert.equal(other.rowCount, 0)
   const describedOther = await tools.get('db_describe').execute({
@@ -257,7 +257,7 @@ test('agent tools list connections, describe, query, and save a report through o
   assert.equal(readEntityRows(dbFile, 'reports').length, 2)
   // Invalid chart types and writes are rejected before anything is stored.
   await assert.rejects(() => tools.get('db_propose_report').execute({
-    connectionId: 'conn-test', name: '坏推荐', sql: 'SELECT ts, voltage FROM meters', chartType: 'unknown',
+    connectionId: 'conn-test', name: '坏推荐', sql: 'SELECT ts, voltage FROM meters LIMIT 10', chartType: 'unknown',
   }, exec), /不支持的图表类型/)
   await assert.rejects(() => tools.get('db_propose_report').execute({
     connectionId: 'conn-test', name: '坏推荐', sql: 'DELETE FROM meters', chartType: 'line',

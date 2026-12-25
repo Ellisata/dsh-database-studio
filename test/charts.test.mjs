@@ -35,7 +35,7 @@ test('gauge reports persist range, thresholds and unit, and reject an inverted r
     const base = {
       connectionId: connection.id,
       name: '液位',
-      sql: 'SELECT time, level FROM tank',
+      sql: "SELECT time, level FROM tank WHERE time >= now() - INTERVAL '24 hours'",
       chartType: 'gauge',
       xField: 'time',
       yFields: ['level'],
@@ -83,7 +83,7 @@ test('combo, stacked bar and stacked area report types are accepted', async () =
       const saved = await service.saveReport({
         connectionId: connection.id,
         name: chartType,
-        sql: 'SELECT time, a, b FROM samples',
+        sql: "SELECT time, a, b FROM samples WHERE time >= now() - INTERVAL '24 hours'",
         chartType,
         xField: 'time',
         yFields: ['a', 'b'],
@@ -108,7 +108,7 @@ test('analysis chart types persist their field mapping and validate histogram bi
     })
     const base = {
       connectionId: connection.id,
-      sql: 'SELECT time, device, level, message, state, value FROM samples',
+      sql: "SELECT time, device, level, message, state, value FROM samples WHERE time >= now() - INTERVAL '24 hours'",
       xField: 'time',
     }
     for (const chartType of ['scatter', 'heatmap', 'histogram', 'alarmList', 'stateTimeline']) {
@@ -158,7 +158,7 @@ test('third-batch chart types are accepted and tank shares gauge range validatio
     })
     const base = {
       connectionId: connection.id,
-      sql: 'SELECT time, equipment, value, other FROM samples',
+      sql: "SELECT time, equipment, value, other FROM samples WHERE time >= now() - INTERVAL '24 hours'",
       xField: 'time',
       yFields: ['value', 'other'],
     }

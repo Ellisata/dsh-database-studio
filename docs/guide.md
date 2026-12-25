@@ -164,11 +164,27 @@
 - 若目标目录为空且是首次配置，自动把原默认位置的数据迁入：优先复制 `$DSH_HOME/dsh-database-studio/store.sqlite` 的一致快照；只有默认 SQLite 不存在时才迁移旧的 `$DSH_HOME/dsh-database-studio/store.json`。复制或迁移验证成功后，原默认可用的库/JSON 会分别重命名为 `store.sqlite.moved.bak` 或 `store.json.migrated.bak`，避免以后删除配置时又静默打开一份过期数据。
 - 回滚目录迁移时，先停用插件，把自定义目录中的 `store.sqlite`（以及可能存在的 `-wal`、`-shm`）移走，再把原目录的 `store.sqlite.moved.bak` 重命名回 `store.sqlite`，最后清空或移除 `dataDir` 配置并重新启用插件。旧 JSON 备份同理。
 
+## 时序查询护栏
+
+时序库的数据量通常随时间无限增长，插件对页面预览、报表/看板刷新和 AI 工具（`db_query`）使用同一套护栏：
+
+- **查询超时**：单次数据查询 20 秒超时（`DEFAULT_TIMEOUT_MS`），连接测试 10 秒超时（`CONNECTION_TEST_TIMEOUT_MS`）。超时后宿主中止发往数据库的 HTTP 请求并返回 `db-timeout`，错误信息会提示用更小的时间范围或更粗的聚合粒度重试；超时不会自动重试。看板自动刷新、报表运行和 `db_query` 都遵守同一超时。
+- **无时间条件提示/拦截**：宿主用时序感知的词法分析检查 `SELECT` / `WITH` 的 `WHERE` / `HAVING` / `ON` 谓词，时间列按常见命名识别（`ts`、`time`、`timestamp`、`datetime`、`date`、`_wstart`、`*_time`、`*_ts`、`*_at` 等）；与 `NOW()`、`now()`、`CURRENT_TIMESTAMP`、`CURRENT_DATE` 或 ISO 日期字符串比较的谓词也算时间条件。
+  - 扫描普通时序表且既没有时间条件、也没有顶层 `LIMIT` 的查询会被**拦截**，返回 `sql-time-range`，错误信息会给出当前引擎的时间条件示例。`SHOW` / `DESCRIBE` / `EXPLAIN`、`SELECT 1`、只访问 `information_schema` 等系统表的查询以及不引用基础表的 `WITH` 查询不受影响。
+  - 只有顶层 `LIMIT`、没有时间条件的查询会执行，但结果附带 `warnings`（`code: time-range-missing`），页面查询预览和 `db_query` 输出都会显示提示。
+  - 使用固定绝对时间范围（如 `WHERE ts BETWEEN '2026-12-01' AND '2026-12-02'`）的查询会附着 `warnings`（`code: time-range-absolute`），提示保存为报表后时间窗口不会随当前时间滚动。
+  - 报表保存、AI 推荐和看板模板导入复用同一规则：既没有时间条件也没有 `LIMIT` 的报表 SQL 在保存或导入时即被拒绝；执行已保存报表时仍会再次校验。
+- **占位符拦截与相对时间最佳实践**：插件不对 SQL 做模板替换，`{{start}}`、`${start}`、`:start` 等占位符写法会被 `sql-placeholder` 拒绝。持续刷新的报表应直接使用数据库原生的相对时间表达式：
+  - TDengine 3.x：`WHERE ts >= NOW() - 24h`（`NOW() - 7d` 表示最近 7 天），常配合 `INTERVAL(1h)` 等时间窗口。
+  - InfluxDB 3：`WHERE time >= now() - INTERVAL '24 hours'`，常配合 `date_bin(INTERVAL '1 hour', time)`。
+  - 一次性分析可以写明确的 ISO 时间范围（如 `'2026-12-25T00:00:00Z'`），但不要把它保存为需要持续刷新的报表；确实需要固定时间段时请在报表名称或说明里写明。
+- 这些检查是面向时序查询的早失败提示，不能替代数据库账号的最小权限；时间列命名特殊时，只要谓词另一侧是 `NOW()` / `now()`、`CURRENT_TIMESTAMP` 或 ISO 日期字符串，仍会被识别为时间条件。内置技能 `db-report-advisor` 和 `db_query` 工具说明中写有同样的生成 SQL 规则。
+
 ## 安全与边界
 
 - 凭据通过 `ctx.credentials` 的插件记录保存，位于 DSH 凭据库；插件自己的 SQLite 状态库只保存连接名称、地址、数据库、默认超级表和报表/看板定义，不保存密码、Token 或 OpenAPI 密钥。数据库连接密钥和物模型源 API Key 共用 `SecretJournal` 的暂存意图协议：先在凭据库写入带目标配置快照的意图，再提交 SQLite 事务；如果凭据服务暂时失败，有效的暂存凭据仍会用于查询/测试，并在下一次状态读取时重试对账。启动后的第一次读取会清理不存在实体的孤立凭据。
-- SQL 预检使用词法分析确认只有一条语句、主语句属于只读类型，并阻止 `SELECT INTO` 和 `WITH` 中的写语句。它不再把 `comment`、`set`、`refresh` 等普通列名误判成写关键字。TDengine 连接按数据库访问，不再限制查询必须引用默认超级表；这是只读预检与早失败提示，不是访问隔离，不限制表范围、JOIN 或子查询，读取范围最终由数据库账号权限决定。
-- 单次查询 20 秒超时，测试连接 10 秒超时；页面与工具返回的行数有上限。对 `SELECT` / `WITH` 查询，宿主会把顶层 `LIMIT` 收紧到 `maxRows + 1`（没有则追加）以便更早判断截断，其余只读语句仍会在回传前截断。
+- SQL 预检使用词法分析确认只有一条语句、主语句属于只读类型，并阻止 `SELECT INTO` 和 `WITH` 中的写语句。它不再把 `comment`、`set`、`refresh` 等普通列名误判成写关键字。TDengine 连接按数据库访问，不再限制查询必须引用默认超级表；这是只读预检与早失败提示，不是访问隔离，不限制表范围、JOIN 或子查询，读取范围最终由数据库账号权限决定。时间范围与占位符护栏见上节「时序查询护栏」。
+- 单次查询 20 秒超时（`DEFAULT_TIMEOUT_MS`），测试连接 10 秒超时（`CONNECTION_TEST_TIMEOUT_MS`）；页面与工具返回的行数有上限。对 `SELECT` / `WITH` 查询，宿主会把顶层 `LIMIT` 收紧到 `maxRows + 1`（没有则追加）以便更早判断截断，其余只读语句仍会在回传前截断。
 - 页面预览、看板组件和 AI 工具共用宿主的查询协调器：同一连接快照下相同的 SQL 与行数会合并进行中的请求，最多同时执行 4 个数据查询（连接测试与结构描述另有独立流程）；浏览器在重新预览、关闭组件或离开页面时会通过 RPC 的取消信号中止查询。
 - 这些是应用层防护，不是数据库权限边界。真实部署仍应为插件使用的数据库账号授予最小只读权限；读取范围最终由数据库账号自身的权限决定。
 - 默认状态数据库位于 `$DSH_HOME/dsh-database-studio/store.sqlite`（可通过上节 `dataDir` 修改目录），使用 Node 内置的 `node:sqlite`，开启 WAL 与 `synchronous=FULL`。连接、报表、看板、物模型源、编码字典各有一张表；实体正文保存为 JSON 文档，`position` 保留界面顺序。写操作在单个 `BEGIN IMMEDIATE` 事务中只对新增、修改、删除或换位的实体行执行 upsert/delete，失败会完整回滚，不再重写包含所有实体的全局文档。

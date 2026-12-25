@@ -66,7 +66,7 @@ async function seedTemplateSource(service) {
   })
   const climate = await service.saveReport({
     name: '温湿度仪表', description: '机房温度', connectionId: influx.id,
-    sql: "SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(temp) AS t FROM sensors GROUP BY 1",
+    sql: "SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(temp) AS t FROM sensors WHERE time >= now() - INTERVAL '24 hours' GROUP BY 1",
     chartType: 'gauge', xField: 'ts', yFields: ['t'],
     gaugeMin: -20, gaugeMax: 60, gaugeWarn: 40, gaugeDanger: 50, unit: '°C',
   })

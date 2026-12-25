@@ -21,6 +21,20 @@ const DASHBOARD_THEME_IDS = Object.freeze([
 ])
 const DASHBOARD_PALETTE_IDS = Object.freeze(Object.keys(DASHBOARD_SERIES_PALETTES))
 
+/** Structured query hints returned alongside query results (for example time-range warnings). */
+const QUERY_WARNINGS_SCHEMA = Object.freeze({
+  type: 'array',
+  items: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      code: { type: 'string' },
+      message: { type: 'string' },
+    },
+    required: ['code', 'message'],
+  },
+})
+
 function textBlock(text) {
   return { type: 'text', text }
 }
@@ -181,12 +195,12 @@ export function createTools(service) {
 
   const queryTool = {
     name: 'db_query',
-    description: '对已配置的时序数据库执行一条只读 SQL 并返回列名、行数组、行数和耗时。一次仅允许 SELECT / WITH / SHOW / DESCRIBE 等只读语句，禁止写入和管理语句。TDengine 连接按数据库连接，可查询库中任意超级表或子表（配置了默认超级表时优先使用它）；InfluxDB 3 使用 DataFusion SQL。请优先使用聚合、时间窗口和 LIMIT，默认只返回 100 行，最多 200 行。做图时让结果包含时间桶列和数值列；成功的查询可以用 db_save_report 保存为可拖拽的报表。',
+    description: `对已配置的时序数据库执行一条只读 SQL，返回列名、行数组、行数、耗时和可选的 warnings 提示。一次仅允许 SELECT / WITH / SHOW / DESCRIBE 等只读语句，禁止写入和管理语句。TDengine 连接按数据库连接，可查询库中任意超级表或子表（配置了默认超级表时优先使用它）；InfluxDB 3 使用 DataFusion SQL。时序查询护栏：扫描普通时序表时必须在 WHERE 中限定时间范围（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'）；既没有时间条件也没有顶层 LIMIT 的查询会被直接拒绝（sql-time-range），只有 LIMIT 没有时间条件时会执行并在 warnings 中返回 time-range-missing，使用固定日期而非相对时间时会提示 time-range-absolute（建议改用相对时间，保存为报表后才能持续滚动）。不支持 {{start}}、\${start}、:start 等模板占位符（sql-placeholder），请直接写相对时间表达式或明确的 ISO 时间。单次查询 20 秒超时，超时不会自动重试，请缩小时间范围或降低查询复杂度。请优先使用聚合、时间窗口和 LIMIT，默认只返回 100 行，最多 200 行。做图时让结果包含时间桶列和数值列；成功的查询可以用 db_save_report 保存为可拖拽的报表。`,
     parameters: {
       type: 'object',
       properties: {
         connectionId: { type: 'string', description: '由 db_list_connections 返回的连接 id。' },
-        sql: { type: 'string', description: '单条只读 SQL。先通过 db_describe 确认字段，且不要包含多条语句。' },
+        sql: { type: 'string', description: "单条只读 SQL。先通过 db_describe 确认字段，且不要包含多条语句；时序表查询请带 WHERE 时间条件（如 TDengine 的 ts >= NOW() - 24h、InfluxDB 3 的 time >= now() - INTERVAL '24 hours'），不要写 {{start}} 或 :start 等占位符。" },
         maxRows: { type: 'integer', description: '最多返回的行数，范围 1–200，省略为 100。' },
       },
       required: ['connectionId', 'sql'],
@@ -205,6 +219,7 @@ export function createTools(service) {
           totalRows: { type: 'integer' },
           truncated: { type: 'boolean' },
           elapsedMs: { type: 'number' },
+          warnings: QUERY_WARNINGS_SCHEMA,
         },
         required: ['columns', 'rows', 'rowCount', 'truncated'],
       },
@@ -311,14 +326,14 @@ export function createTools(service) {
 
   const saveReportTool = {
     name: 'db_save_report',
-    description: '把一条已通过 db_query 验证的只读查询保存为「数据库工作台」中的报表，之后用户可在看板编辑模式里把它拖入看板。支持 line、area、bar、combo（首系列柱状、其余折线）、stackedBar、stackedArea、scatter、heatmap、histogram、dualCombo（首系列左轴柱状、其余右轴折线）、stat、gauge、tank、pie、donut、sparkline、alarmList、stateTimeline、table 图表类型。xField 通常是时间/分类列，yFields 是数值列名数组，均指 SQL 结果列名；省略时由界面自动推断。scatter 的 xField 与 yFields 都应选数值列；heatmap 用 xField 作列、seriesField 作行分类、yFields 首个数值列作颜色值；histogram 用 yFields 首个数值列和 histogramBins 分箱；alarmList 可用 severityField/messageField 映射级别和内容；stateTimeline 用 stateField 映射状态。gauge 和 tank 可用 gaugeMin/gaugeMax/gaugeWarn/gaugeDanger/unit 定义量程阈值和单位；pie/donut 用 xField 分类、yFields 首个数值列计算占比，sparkline 用 xField 和 yFields 首个数值列展示迷你趋势。仅在用户希望保存或做成图表/报表时调用。',
+    description: `把一条已通过 db_query 验证的只读查询保存为「数据库工作台」中的报表，之后用户可在看板编辑模式里把它拖入看板。SQL 必须是带时间范围的只读查询：持续刷新的报表请使用数据库原生相对时间表达式（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'），不要写固定日期或 {{start}}、\${start}、:start 等模板占位符（占位符会被 sql-placeholder 拒绝）；既没有时间条件也没有顶层 LIMIT 的 SQL 会被拒绝。支持 line、area、bar、combo（首系列柱状、其余折线）、stackedBar、stackedArea、scatter、heatmap、histogram、dualCombo（首系列左轴柱状、其余右轴折线）、stat、gauge、tank、pie、donut、sparkline、alarmList、stateTimeline、table 图表类型。xField 通常是时间/分类列，yFields 是数值列名数组，均指 SQL 结果列名；省略时由界面自动推断。scatter 的 xField 与 yFields 都应选数值列；heatmap 用 xField 作列、seriesField 作行分类、yFields 首个数值列作颜色值；histogram 用 yFields 首个数值列和 histogramBins 分箱；alarmList 可用 severityField/messageField 映射级别和内容；stateTimeline 用 stateField 映射状态。gauge 和 tank 可用 gaugeMin/gaugeMax/gaugeWarn/gaugeDanger/unit 定义量程阈值和单位；pie/donut 用 xField 分类、yFields 首个数值列计算占比，sparkline 用 xField 和 yFields 首个数值列展示迷你趋势。仅在用户希望保存或做成图表/报表时调用。`,
     parameters: {
       type: 'object',
       properties: {
         connectionId: { type: 'string', description: '数据连接 id。' },
         name: { type: 'string', description: '用户可读的报表名称。' },
         description: { type: 'string', description: '可选：一句话说明报表展示什么。' },
-        sql: { type: 'string', description: '已通过 db_query 验证的只读 SQL。' },
+        sql: { type: 'string', description: "已通过 db_query 验证的只读 SQL，必须带时间条件（推荐相对时间，如 TDengine 的 ts >= NOW() - 24h 或 InfluxDB 3 的 time >= now() - INTERVAL '24 hours'）；不要使用模板占位符。" },
         ...CHART_PARAMETER_PROPERTIES,
       },
       required: ['connectionId', 'name', 'sql', 'chartType'],
@@ -349,14 +364,14 @@ export function createTools(service) {
 
   const proposeReportTool = {
     name: PROPOSE_REPORT_TOOL_NAME,
-    description: '把一条已通过 db_query 验证的推荐报表提交到「数据库工作台 → 报表」页的「AI 推荐（待确认）」区域，用户在页面里可以直接看到真实图表预览并确认保存；本工具只保存待确认推荐，不写入正式报表，也不代表用户已同意保存。参数与 db_save_report 的图表配置一致：connectionId、name、description（推荐原因）、sql、chartType、xField、yFields 以及对应图表类型的可选字段。推荐报表时对每条候选调用一次（一次推荐最多 8 条），再输出文字汇总。',
+    description: `把一条已通过 db_query 验证的推荐报表提交到「数据库工作台 → 报表」页的「AI 推荐（待确认）」区域，用户在页面里可以直接看到真实图表预览并确认保存；本工具只保存待确认推荐，不写入正式报表，也不代表用户已同意保存。SQL 必须带时间范围并使用相对时间表达式（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'），不要写固定日期或 {{start}}、\${start}、:start 等模板占位符；既没有时间条件也没有顶层 LIMIT 的 SQL 会被拒绝。参数与 db_save_report 的图表配置一致：connectionId、name、description（推荐原因）、sql、chartType、xField、yFields 以及对应图表类型的可选字段。推荐报表时对每条候选调用一次（一次推荐最多 8 条），再输出文字汇总。`,
     parameters: {
       type: 'object',
       properties: {
         connectionId: { type: 'string', description: '数据连接 id。' },
         name: { type: 'string', description: '用户可读的报表名称。' },
         description: { type: 'string', description: '推荐原因，1–2 句话，引用观察到的字段类型、维度基数、时间跨度等证据（最多 500 字）。' },
-        sql: { type: 'string', description: '已通过 db_query 验证的只读 SQL。' },
+        sql: { type: 'string', description: "已通过 db_query 验证的只读 SQL，必须带时间条件（推荐相对时间，如 TDengine 的 ts >= NOW() - 24h 或 InfluxDB 3 的 time >= now() - INTERVAL '24 hours'）；不要使用模板占位符。" },
         ...CHART_PARAMETER_PROPERTIES,
       },
       required: ['connectionId', 'name', 'sql', 'chartType'],

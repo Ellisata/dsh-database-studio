@@ -447,6 +447,9 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, f
     h('option', { value: '' }, T(t, 'reports.field.auto') + (autoName ? ` · ${autoName}` : '')),
     names.map((name) => h('option', { key: name, value: name }, name)))
     const stale = previewResult !== null && (previewSql !== editor.sql || previewConnectionId !== editor.connectionId)
+    const previewWarnings = previewResult && Array.isArray(previewResult.warnings)
+      ? previewResult.warnings.filter((warning) => warning && typeof warning.message === 'string' && warning.message)
+      : []
     const toggleY = (name) => {
       const next = toggleYFieldSelection(editor.yFields, colNames, effectiveYNames, name)
       if (next) updateEditor({ yFields: next })
@@ -713,6 +716,11 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, f
           ),
           stale ? h('div', { className: 'tsStaleNote', role: 'status' }, h(Icon, { name: 'refresh', size: 13 }), T(t, 'reports.previewStale')) : null,
           previewError ? h(Banner, { variant: 'error' }, previewError) : null,
+          !stale && previewWarnings.length > 0
+            ? h('div', { className: 'tsStaleNote', role: 'status', 'aria-label': T(t, 'reports.previewWarnings') },
+              h(Icon, { name: 'spark', size: 13 }),
+              h('div', null, previewWarnings.map((warning, index) => h('div', { key: warning.code || index }, warning.message))))
+            : null,
           h('div', { className: 'tsPreviewBody' },
             previewLoading
               ? h('div', { className: 'ts-dataEmpty' }, h(Spinner), h('span', null, T(t, 'reports.previewing')))

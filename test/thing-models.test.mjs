@@ -459,10 +459,10 @@ test('report and preview RPC results include labels only for the querying connec
     elapsedMs: 1,
   })
   try {
-    const preview = await service.previewQuery({ connectionId: 'conn-test', sql: 'SELECT property_code FROM s_hand' })
+    const preview = await service.previewQuery({ connectionId: 'conn-test', sql: 'SELECT property_code FROM s_hand LIMIT 10' })
     assert.deepEqual(preview.labels.properties, [['M1', 'TEMP', '温度']])
     const saved = await service.saveReport({
-      name: '标签测试', connectionId: 'conn-test', sql: 'SELECT property_code FROM s_hand',
+      name: '标签测试', connectionId: 'conn-test', sql: 'SELECT property_code FROM s_hand LIMIT 10',
       chartType: 'table', yFields: [],
     })
     const run = await service.runReport({ id: saved.id })

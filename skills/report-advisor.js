@@ -21,6 +21,9 @@ const REPORT_ADVISOR_CONTENT = `# 报表推荐
 ## 硬性约束
 
 - 只使用只读 SQL；画像查询只做聚合或带 LIMIT，不要拉取明细行。
+- 扫描时序表的 SELECT / WITH 必须在 WHERE 中限定时间范围，并优先使用数据库原生的相对时间表达式，让保存后的报表能持续滚动：TDengine 如 \`WHERE ts >= NOW() - 24h\`（\`NOW() - 7d\` 表示最近 7 天），InfluxDB 3 如 \`WHERE time >= now() - INTERVAL '24 hours'\`。不要写固定日期，也不要写 \`{{start}}\`、\`\${start}\`、\`:start\` 等模板占位符：插件不做变量替换，占位符会被 \`sql-placeholder\` 拒绝。
+- 既没有时间条件也没有顶层 LIMIT 的查询会被护栏拦截（\`sql-time-range\`）；只有 LIMIT 没有时间条件时会返回 \`time-range-missing\` 提示。推荐报表前必须补上时间条件，不能只靠 LIMIT。
+- 单次查询 20 秒超时且不会自动重试；超时后不要原样重试，先缩小时间范围、放大聚合粒度或减少返回行数，再最多重试一次。
 - 未经用户明确确认，不调用 \`db_save_report\` 保存任何报表。
 - 一次最多生成 8 张报表；候选更多时挑最适合的 8 张，或先让用户缩小范围。
 - 每条推荐报表都要调用 \`db_propose_report\` 提交到「数据库工作台 → 报表」页的「AI 推荐（待确认）」区域，让用户在报表页看到真实图表并确认；该工具不保存正式报表，也不代表用户已确认。
@@ -43,17 +46,17 @@ const REPORT_ADVISOR_CONTENT = `# 报表推荐
 
 ## 3. 轻量画像
 
-对选中的表做少量聚合查询，每条都带时间范围或 LIMIT，返回行数控制在几十行以内：
+对选中的表做少量聚合查询，每条都必须带时间条件（优先相对时间）或显式 LIMIT，返回行数控制在几十行以内：
 
-- 时间范围：对时间列取 MIN / MAX，确认数据起止时间与是否有数据。
+- 时间范围：确认数据起止时间时也要限定最近窗口并带 LIMIT，例如 \`SELECT MIN(ts) AS 起始时间, MAX(ts) AS 结束时间 FROM 表 WHERE ts >= NOW() - 30d LIMIT 1\`（InfluxDB 3 改用 \`WHERE time >= now() - INTERVAL '30 days' LIMIT 1\`）；不要对整张表做无时间范围的 MIN / MAX。
 - 维度基数：对 tag / 维度列做 COUNT(DISTINCT 列)，或 TDengine 用 SHOW TAG VALUES FROM <超级表> WITH KEY = <列> LIMIT 20；取值只有 1 个时说明该维度不适合分组。
-- 数值列概况：在最近一个时间窗口内取 MIN / MAX / AVG，确认量程与单位是否合理。
-- 状态 / 告警列：取 DISTINCT 值（LIMIT 20），确认取值数量少、适合枚举型图表。
-- 行数：大表不要执行无时间范围的 COUNT(*)；宁愿不估总量，也不要让查询超过 20 秒超时。
+- 数值列概况：在最近一个时间窗口内取 MIN / MAX / AVG（如 \`WHERE ts >= NOW() - 24h\` 或 \`WHERE time >= now() - INTERVAL '24 hours'\`），确认量程与单位是否合理。
+- 状态 / 告警列：取 DISTINCT 值（LIMIT 20），并加上最近时间范围（如最近 7 天），确认取值数量少、适合枚举型图表。
+- 行数：大表不要执行无时间范围的 COUNT(*)；既没有时间条件也没有 LIMIT 的查询会被直接拦截，只有 LIMIT 时会提示 \`time-range-missing\`。宁愿不估总量，也不要让查询超过 20 秒超时。
 
 查询结果中若出现 thing_model_code / property_code 列，说明物模型字典会把它们显示为中文名；SQL 保留这些列即可，并把字典中文名作为报表名称和表述的依据。
 
-一条画像查询失败或超时，最多重试一次；拿不到数据时仍可只依据表结构给建议，但要说明依据来自表结构而非数据。
+一条画像查询失败或超过 20 秒超时，不要原样重试；缩小时间范围、放大时间桶粒度或减少返回行数后最多重试一次。拿不到数据时仍可只依据表结构给建议，但要说明依据来自表结构而非数据。
 
 ## 4. 按数据形状选图
 
@@ -75,6 +78,8 @@ const REPORT_ADVISOR_CONTENT = `# 报表推荐
 
 避免这些错误组合：
 
+- 时序表查询不写时间条件却只靠 LIMIT（尤其 COUNT(*) 或大表明细）：会得到 \`time-range-missing\` 提示，无 LIMIT 时会被直接拦截；也不要把固定日期范围当成可刷新报表的时间条件。
+- 使用 \`{{start}}\`、\`\${start}\`、\`:start\` 等模板占位符或依赖插件替换变量：SQL 按原文执行，占位符会被 \`sql-placeholder\` 拒绝。
 - 高基数维度（数十上百个取值）不推荐 pie、donut 或 bar；改用趋势图，或在 SQL 里先聚合到 Top N。
 - 没有时间列不推荐时间序列图；数值列少于两个不推荐 scatter；结果只有 1 行不推荐趋势图。
 - 所有会进入图表展示（图例、坐标轴、悬停提示、表头）的列必须使用可读的中文别名：在 SQL 中用 \`AS\` 输出语义明确的别名（含空格或特殊字符时用反引号包住），避免直接使用 \`value_float\`、\`row_count\`、\`avg_temp\`、\`cnt\` 这类原始列名或缩写。别名要表达指标或维度含义，例如 \`采样条数\`、\`平均温度\`、\`读数区间下限\`、\`数据类型\`。
@@ -84,6 +89,7 @@ const REPORT_ADVISOR_CONTENT = `# 报表推荐
 
 每条候选报表的 SQL 都要先用 \`db_query\` 实际执行（maxRows 不超过 50）：
 
+- 每条候选 SQL 都必须带相对时间条件（如 TDengine \`WHERE ts >= NOW() - 24h\`、InfluxDB 3 \`WHERE time >= now() - INTERVAL '24 hours'\`），不要使用模板占位符；如果 \`db_query\` 返回 \`time-range-missing\` 或 \`time-range-absolute\` 提示，先修正 SQL 再提交。只有用户明确要求一次性固定时间段分析时，才可写固定日期，并在名称或说明里写明该时间范围。
 - SQL 能跑通；返回列名与 xField、yFields、seriesField、severityField、messageField、stateField 完全一致。
 - 返回行数大于 0；yFields 对应的值确实是数字；时间列有序。
 - 图例、坐标轴和悬停提示中的字段名应是可读中文别名；如果结果列名仍是原始字段或 \`cnt\`、\`avg_temp\` 之类的缩写，先用 \`AS\` 改成可读别名并同步字段映射，再重新验证。

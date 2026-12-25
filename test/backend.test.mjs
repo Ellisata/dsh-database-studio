@@ -188,7 +188,7 @@ test('save, inspect, and test TDengine connection without persisting secrets to 
   assert.match(tdQueries.at(-1), /LIMIT 3$/)
   await assert.rejects(() => service.queryForAgent(tdConnection.id, 'DELETE FROM meters'), /只读/)
   // Database-level connection: another super table is queryable, not rejected.
-  const otherStable = await service.queryForAgent(tdConnection.id, 'SELECT * FROM other', 5)
+  const otherStable = await service.queryForAgent(tdConnection.id, 'SELECT * FROM other WHERE ts >= NOW() - 24h', 5)
   assert.equal(otherStable.rowCount, 0)
   assert.equal(tdQueries.some((sql) => sql.startsWith('DELETE')), false)
 })
@@ -220,8 +220,9 @@ test('TDengine accepts a database-level connection without a default super table
     connectionId: plain.id, kind: 'tdengine', database: 'demo', superTable: '',
     tables: ['meters', 'meter_alarms'], tableCount: 2, truncated: false,
   })
-  const result = await service.queryForAgent(plain.id, 'SELECT ts, voltage FROM meters', 5)
+  const result = await service.queryForAgent(plain.id, 'SELECT ts, voltage FROM meters WHERE ts >= NOW() - 24h', 5)
   assert.equal(result.rowCount, 3)
+  assert.deepEqual(result.warnings, [])
 
   const listedForAgent = await service.listConnectionsForAgent()
   assert.equal(listedForAgent.connections.find((item) => item.id === plain.id).superTable, '')
