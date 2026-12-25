@@ -6,7 +6,7 @@ All notable changes to dsh-database-studio are documented here, following
 [Semantic Versioning](https://semver.org/). Chinese entries come first under
 each release, followed by English entries.
 
-## [Unreleased]
+## [0.1.3] - 2026-12-25
 
 ### 新增
 
