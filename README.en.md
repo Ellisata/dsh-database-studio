@@ -84,12 +84,12 @@ The plugin declares its supported DSH version range via `engines.dsh` in `packag
 
 | Plugin version | Required DSH version | Node.js | Notes |
 |---|---|---|---|
-| Unreleased | `0.3.x` / `0.4.x` | `>=22.13` | Compatible with DSH `0.4.0-rc.1`; adds dashboard time ranges and report time macros |
+| `0.1.4` | `0.3.x` / `0.4.x` | `>=22.13` | Compatible with DSH `0.4.0-rc.1`; adds dashboard time ranges and report time macros |
 | `0.1.2` | `0.3.x` | `>=22.13` | Adds the demo environment, custom dictionary columns and manual entries, and database-level TDengine connections |
 | `0.1.1` | `0.3.x` | `>=22.13` | Adds the AI report / dashboard advisor skills and tools |
 | `0.1.0` | `0.3.x` | `>=22.13` | First public release |
 
-`0.3.x` in the table corresponds to `^0.3.0-rc.4` (which means `>=0.3.0-rc.4 <0.4.0`) and `0.4.x` to `^0.4.0-rc.1` (`>=0.4.0-rc.1 <0.5.0`, including the `0.4.0-rc.1` prerelease). From the unreleased version on, `engines.dsh` is `^0.3.0-rc.4 || ^0.4.0-rc.1`: it supports the DSH `0.3.x` line (`0.3.0` stable and later `0.3.x` releases, `0.3.0-rc.x` prereleases) and `0.4.x` (`0.4.0-rc.1` and later `0.4.x` releases).
+`0.3.x` in the table corresponds to `^0.3.0-rc.4` (which means `>=0.3.0-rc.4 <0.4.0`) and `0.4.x` to `^0.4.0-rc.1` (`>=0.4.0-rc.1 <0.5.0`, including the `0.4.0-rc.1` prerelease). From `0.1.4` on, `engines.dsh` is `^0.3.0-rc.4 || ^0.4.0-rc.1`: it supports the DSH `0.3.x` line (`0.3.0` stable and later `0.3.x` releases, `0.3.0-rc.x` prereleases) and `0.4.x` (`0.4.0-rc.1` and later `0.4.x` releases).
 
 ## Workflow
 
