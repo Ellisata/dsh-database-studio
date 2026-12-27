@@ -68,7 +68,7 @@
     "demo:down": "docker compose -f demo/docker-compose.yml --profile tdengine down -v"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.4",
+    "dsh": "^0.3.0-rc.4 || ^0.4.0-rc.1",
     "node": ">=22.13"
   },
   "dsh": {

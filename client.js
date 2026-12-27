@@ -267,7 +267,13 @@
       return void 0;
     }
   }
-  function pickWorkspaceId(workspaceSnapshot, snapshot) {
+  function workspaceDirectories(item, environments) {
+    if (!Array.isArray(environments) || !nonEmptyString(item?.defaultEnvironmentId)) return [];
+    const environment = environments.find((entry) => entry?.environmentId === item.defaultEnvironmentId);
+    if (!Array.isArray(environment?.resources)) return [];
+    return environment.resources.filter((resource) => resource?.kind === "dir" && nonEmptyString(resource.path)).map((resource) => resource.path);
+  }
+  function pickWorkspaceId(workspaceSnapshot, snapshot, environments) {
     const items = Array.isArray(workspaceSnapshot?.items) ? workspaceSnapshot.items : [];
     const preferred = preferredSessionId(snapshot);
     if (nonEmptyString(preferred)) {
@@ -275,7 +281,7 @@
       if (nonEmptyString(bySession?.workspaceId)) return bySession.workspaceId;
       const cwd = snapshot?.byId?.[preferred]?.cwd;
       if (nonEmptyString(cwd)) {
-        const byCwd = items.find((item) => item.path === cwd);
+        const byCwd = items.find((item) => item.path === cwd || workspaceDirectories(item, environments).includes(cwd));
         if (nonEmptyString(byCwd?.workspaceId)) return byCwd.workspaceId;
       }
     }
@@ -295,11 +301,12 @@
     workspaces,
     uiWorkspace,
     workspaceSnapshot,
+    environments,
     api,
     snapshot,
     trace
   }) {
-    const targetWorkspace = pickWorkspaceId(workspaceSnapshot, snapshot);
+    const targetWorkspace = pickWorkspaceId(workspaceSnapshot, snapshot, environments);
     trace.push(`workspace=${targetWorkspace ?? "none"}`);
     if (typeof uiWorkspace?.connectWorkspace === "function" && targetWorkspace !== void 0) {
       try {
@@ -481,10 +488,16 @@
     } catch {
       workspaceSnapshot = void 0;
     }
+    let environments;
+    try {
+      environments = workspaces?.environments?.getSnapshot?.();
+    } catch {
+      environments = void 0;
+    }
     trace.push(`workspaces=${Array.isArray(workspaceSnapshot?.items) ? workspaceSnapshot.items.length : 0}`);
     let sessionId;
     try {
-      sessionId = await resolveSessionId({ sessions, workspaces, uiWorkspace, workspaceSnapshot, api, snapshot, trace });
+      sessionId = await resolveSessionId({ sessions, workspaces, uiWorkspace, workspaceSnapshot, environments, api, snapshot, trace });
     } catch (error) {
       trace.push(`resolve=error:${shortError(error)}`);
       sessionId = void 0;

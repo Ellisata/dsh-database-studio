@@ -2,8 +2,11 @@
  * Adapter for DSH web client host internals.
  *
  * Everything this plugin assumes about the DSH client beyond its own code lives
- * here. Each contract below was observed on DSH ^0.3.0-rc.4 and may change in a
- * future release; if it does, adjust this file instead of the plugin logic.
+ * here. Each contract below was observed on DSH ^0.3.0-rc.4 and re-verified on
+ * DSH 0.4.0-rc.1 (where workspaces carry an environment with folders but the
+ * wire `WorkspaceView.path` and the UI services keep their shape), and may
+ * change in a future release; if it does, adjust this file instead of the
+ * plugin logic.
  *
  * Contracts wrapped here:
  * - Module loading: `window.__ModuleLoader__.load({ id, factory(require) })`
@@ -19,16 +22,20 @@
  *   carries every browser request to the host; the protocol envelope is
  *   defined in contracts.js.
  * - Conversation bridge (optional, read through `ctx.get` without `inject`):
- *   DSH desktop 0.3 exposes the Session Controller at `sessions`
+ *   DSH desktop 0.3/0.4 exposes the Session Controller at `sessions`
  *   (`list.getSnapshot()` -> `{ ids, byId }`; `create({ workspaceId? | cwd? })`;
  *   `using(id, { source }, ref => ...)` retaining a Session reference whose
  *   `binding.session.prompt([{ type: 'text', text }], 'queue')` sends exactly
  *   like the composer; `scope(id)` only resolves already-retained Sessions).
  *   `uiWorkspace` provides `connectWorkspace(workspaceId)` (reuses the
  *   workspace's blank Session or creates one) and `openSession(id)` (selects
- *   the Session and shows its Conversation). Older hosts expose
- *   `connection.api.sessions.create/prompt`, `workspaces.connectWorkspace`,
- *   `sessions.open`, and a lazy `sessions.scope(id).conversation.send(text)`.
+ *   the Session and shows its Conversation). `workspaces.list.getSnapshot()`
+ *   lists Workspace rows; DSH 0.4 adds `workspaces.environments.getSnapshot()`
+ *   whose resources list every folder of a workspace's default environment,
+ *   which `pickWorkspaceId` also matches against a session's cwd. Older hosts
+ *   expose `connection.api.sessions.create/prompt`,
+ *   `workspaces.connectWorkspace`, `sessions.open`, and a lazy
+ *   `sessions.scope(id).conversation.send(text)`.
  *   Each advisory request prefers a fresh conversation and sends through the
  *   Session face first, then the wire API, then the scoped conversation
  *   controller. A host lacking these services still keeps the page working and
@@ -222,11 +229,26 @@ function browserTimeZone() {
 }
 
 /**
- * Pick the workspace a fresh advisory conversation should land in: the
- * preferred session's workspace (by membership, then by cwd), else the most
- * recently active workspace, else the first listed workspace.
+ * Directories of one workspace's default environment on hosts that expose
+ * environments (DSH 0.4+). `WorkspaceView.path` is only the main directory
+ * there, while a session may run in any listed folder.
  */
-function pickWorkspaceId(workspaceSnapshot, snapshot) {
+function workspaceDirectories(item, environments) {
+  if (!Array.isArray(environments) || !nonEmptyString(item?.defaultEnvironmentId)) return []
+  const environment = environments.find((entry) => entry?.environmentId === item.defaultEnvironmentId)
+  if (!Array.isArray(environment?.resources)) return []
+  return environment.resources
+    .filter((resource) => resource?.kind === 'dir' && nonEmptyString(resource.path))
+    .map((resource) => resource.path)
+}
+
+/**
+ * Pick the workspace a fresh advisory conversation should land in: the
+ * preferred session's workspace (by membership, then by cwd matching the
+ * workspace path or one of its environment folders), else the most recently
+ * active workspace, else the first listed workspace.
+ */
+function pickWorkspaceId(workspaceSnapshot, snapshot, environments) {
   const items = Array.isArray(workspaceSnapshot?.items) ? workspaceSnapshot.items : []
   const preferred = preferredSessionId(snapshot)
   if (nonEmptyString(preferred)) {
@@ -234,7 +256,8 @@ function pickWorkspaceId(workspaceSnapshot, snapshot) {
     if (nonEmptyString(bySession?.workspaceId)) return bySession.workspaceId
     const cwd = snapshot?.byId?.[preferred]?.cwd
     if (nonEmptyString(cwd)) {
-      const byCwd = items.find((item) => item.path === cwd)
+      const byCwd = items.find((item) =>
+        item.path === cwd || workspaceDirectories(item, environments).includes(cwd))
       if (nonEmptyString(byCwd?.workspaceId)) return byCwd.workspaceId
     }
   }
@@ -260,9 +283,9 @@ function currentSessionCwd(snapshot) {
  * reuse the current or most recently updated listed session.
  */
 async function resolveSessionId({
-  sessions, workspaces, uiWorkspace, workspaceSnapshot, api, snapshot, trace,
+  sessions, workspaces, uiWorkspace, workspaceSnapshot, environments, api, snapshot, trace,
 }) {
-  const targetWorkspace = pickWorkspaceId(workspaceSnapshot, snapshot)
+  const targetWorkspace = pickWorkspaceId(workspaceSnapshot, snapshot, environments)
   trace.push(`workspace=${targetWorkspace ?? 'none'}`)
   if (typeof uiWorkspace?.connectWorkspace === 'function' && targetWorkspace !== undefined) {
     try {
@@ -467,11 +490,17 @@ export async function sendPromptToCurrentSession(text, ctx = conversationCtx) {
   } catch {
     workspaceSnapshot = undefined
   }
+  let environments
+  try {
+    environments = workspaces?.environments?.getSnapshot?.()
+  } catch {
+    environments = undefined
+  }
   trace.push(`workspaces=${Array.isArray(workspaceSnapshot?.items) ? workspaceSnapshot.items.length : 0}`)
 
   let sessionId
   try {
-    sessionId = await resolveSessionId({ sessions, workspaces, uiWorkspace, workspaceSnapshot, api, snapshot, trace })
+    sessionId = await resolveSessionId({ sessions, workspaces, uiWorkspace, workspaceSnapshot, environments, api, snapshot, trace })
   } catch (error) {
     trace.push(`resolve=error:${shortError(error)}`)
     sessionId = undefined

@@ -132,6 +132,54 @@ test('sendPromptToCurrentSession opens a fresh conversation in the current sessi
   assert.deepEqual(sent, [['blank-or-new', 'hello']])
 })
 
+test('sendPromptToCurrentSession matches a session cwd in a workspace environment folder (DSH 0.4)', async () => {
+  const sent = []
+  const opened = []
+  const connected = []
+  const sessions = {
+    list: {
+      getSnapshot: () => ({
+        ids: ['s1'],
+        byId: { s1: { updatedAt: 9, cwd: 'D:/proj-sub' } },
+      }),
+    },
+    open(id) { opened.push(id) },
+    scope(id) { return { conversation: { async send(text) { sent.push([id, text]) } } } },
+  }
+  const workspaces = {
+    list: {
+      getSnapshot: () => ({
+        items: [
+          { workspaceId: 'ws-a', defaultEnvironmentId: 'env-a', path: 'D:/main-a', sessionIds: [] },
+          { workspaceId: 'ws-b', defaultEnvironmentId: 'env-b', path: 'D:/main-b', sessionIds: [] },
+        ],
+      }),
+    },
+    environments: {
+      getSnapshot: () => [
+        { environmentId: 'env-a', resources: [{ kind: 'dir', path: 'D:/main-a' }] },
+        {
+          environmentId: 'env-b',
+          resources: [{ kind: 'dir', path: 'D:/main-b' }, { kind: 'dir', path: 'D:/proj-sub' }],
+        },
+      ],
+    },
+  }
+  const uiWorkspace = {
+    async connectWorkspace(id) { connected.push(id); return 'blank-b' },
+    openSession(id) { opened.push(id) },
+  }
+  const ctx = {
+    get: (name) => (name === 'sessions' ? sessions
+      : name === 'workspaces' ? workspaces
+        : name === 'uiWorkspace' ? uiWorkspace : undefined),
+  }
+  assert.deepEqual(await sendPromptToCurrentSession('hello', ctx), { ok: true })
+  assert.deepEqual(connected, ['ws-b'])
+  assert.deepEqual(opened, ['blank-b'])
+  assert.deepEqual(sent, [['blank-b', 'hello']])
+})
+
 test('sendPromptToCurrentSession creates a session in the current cwd when no workspace service is available', async () => {
   const sent = []
   const createdWith = []
