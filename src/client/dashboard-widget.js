@@ -12,8 +12,9 @@ import { callApi } from './api.js'
 import { DataView } from './charts.js'
 import { Icon, GripIcon, Spinner } from './ui.js'
 import { dashboardRefreshMode, startDashboardPolling } from './dashboard-logic.js'
+import { normalizeDashboardTimeRange } from '../../shared/time-range.js'
 
-export function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, t, theme }) {
+export function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, timeRange, t, theme }) {
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -21,8 +22,9 @@ export function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, t, the
   const [retryNonce, setRetryNonce] = useState(0)
   const [pollNonce, setPollNonce] = useState(0)
   const yKey = Array.isArray(report.yFields) ? report.yFields.join('\u0000') : ''
+  const activeTimeRange = normalizeDashboardTimeRange(timeRange)
   const sourceKey = JSON.stringify([
-    report.id, report.sql, report.connectionId, report.chartType, report.xField, yKey,
+    report.id, report.sql, report.connectionId, report.chartType, report.xField, yKey, activeTimeRange,
   ])
   const sourceKeyRef = useRef(null)
 
@@ -43,7 +45,7 @@ export function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, t, the
       // it with a loading placeholder on every poll makes the dashboard flash.
       setRefreshing(true)
     }
-    callApi(RPC_ACTIONS.REPORTS_RUN, { id: report.id }, { signal: controller.signal }).then((value) => {
+    callApi(RPC_ACTIONS.REPORTS_RUN, { id: report.id, timeRange: activeTimeRange }, { signal: controller.signal }).then((value) => {
       if (!alive || controller.signal.aborted) return
       setResult(value)
       setError('')
@@ -70,7 +72,7 @@ export function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, t, the
     })
   }, [
     refreshIntervalMs, loading, refreshing, report.id, report.sql, report.connectionId,
-    report.chartType, report.xField, yKey, refreshNonce, retryNonce,
+    report.chartType, report.xField, yKey, activeTimeRange, refreshNonce, retryNonce,
   ])
 
   if (result === null) {
@@ -111,7 +113,7 @@ export function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, t, the
 }
 
 export function DashboardWidgetCard({
-  widget, report, editing, t, canvasRef, refreshNonce, refreshIntervalMs, theme,
+  widget, report, editing, t, canvasRef, refreshNonce, refreshIntervalMs, timeRange, theme,
   onResize, onRemove, onMove, onWidgetPointerDown, dragging, dropTarget,
 }) {
   const resizeRef = useRef(null)
@@ -229,7 +231,7 @@ export function DashboardWidgetCard({
     }, h(Icon, { name: 'trash', size: 15 })) : null,
   ),
   h('div', { className: 'tsWidgetBody' },
-    h(WidgetData, { report, refreshNonce, refreshIntervalMs, t, theme })),
+    h(WidgetData, { report, refreshNonce, refreshIntervalMs, timeRange, t, theme })),
   editing ? h('button', {
     type: 'button',
     className: 'tsResizeHandle',

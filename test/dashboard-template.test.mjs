@@ -72,7 +72,7 @@ async function seedTemplateSource(service) {
   })
   const dashboard = await service.saveDashboard({
     name: '电力驾驶舱模板', description: '电压与温湿度总览', theme: 'cockpit',
-    themeAccent: '#0e7490', themePalette: 'cool', refreshIntervalSec: 30,
+    themeAccent: '#0e7490', themePalette: 'cool', refreshIntervalSec: 30, timeRange: '7d',
     widgets: [
       { reportId: voltage.id, x: 0, y: 0, w: 8, h: 4 },
       { reportId: climate.id, x: 8, y: 0, w: 4, h: 5 },
@@ -125,13 +125,14 @@ test('exporting a dashboard yields a sanitized static template with placeholders
       themeAccent: '#0e7490',
       themePalette: 'cool',
       refreshIntervalSec: 30,
+      timeRange: '7d',
       widgets: [
         { id: 'widget-1', reportId: 'report-1', x: 0, y: 0, w: 8, h: 4 },
         { id: 'widget-2', reportId: 'report-2', x: 8, y: 0, w: 4, h: 5 },
       ],
     })
     assert.deepEqual(Object.keys(template.dashboard).sort(), [
-      'description', 'name', 'refreshIntervalSec', 'theme', 'themeAccent', 'themePalette', 'widgets',
+      'description', 'name', 'refreshIntervalSec', 'theme', 'themeAccent', 'themePalette', 'timeRange', 'widgets',
     ])
 
     // No secrets, addresses, usernames, local ids or timestamps leave the host.
@@ -175,6 +176,7 @@ test('importing binds placeholders to existing connections and creates independe
     assert.equal(imported.dashboard.themeAccent, '#0e7490')
     assert.equal(imported.dashboard.themePalette, 'cool')
     assert.equal(imported.dashboard.refreshIntervalSec, 30)
+    assert.equal(imported.dashboard.timeRange, '7d')
     assert.equal(imported.dashboard.id.startsWith('dash-'), true)
     assert.notEqual(imported.dashboard.id, template.dashboard.id)
 

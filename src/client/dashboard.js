@@ -15,7 +15,7 @@ import { confirmDialog, downloadTextFile, onBeforeUnload, sendPromptToCurrentSes
 import { Icon, GripIcon, Spinner, Banner, EmptyState, Field } from './ui.js'
 import { useLeaveGuard } from './use-leave-guard.js'
 import { chartTypeLabel } from './report-logic.js'
-import { cloneDashboard, dashboardAdvisorPrompt, dashboardRefreshLabel, newWidgetForReport } from './dashboard-logic.js'
+import { cloneDashboard, dashboardAdvisorPrompt, dashboardRefreshLabel, dashboardTimeRangeLabel, newWidgetForReport } from './dashboard-logic.js'
 import { readDashboardTemplate, suggestConnectionMapping } from '../../shared/dashboard-template.js'
 import {
   templateChartLabel,
@@ -34,6 +34,11 @@ import {
   dashboardAccentInfo,
   normalizeDashboardRefreshInterval,
 } from '../../shared/dashboard-policy.js'
+import {
+  DASHBOARD_DEFAULT_TIME_RANGE,
+  DASHBOARD_TIME_RANGE_OPTIONS as DASHBOARD_TIME_RANGES,
+  normalizeDashboardTimeRange,
+} from '../../shared/time-range.js'
 
 export function CockpitHero({ name, description, connections, t }) {
   const [now, setNow] = useState(() => new Date())
@@ -101,6 +106,7 @@ export function DashboardsView({
   const [dropTargetId, setDropTargetId] = useState(null)
   const [refreshNonce, setRefreshNonce] = useState(0)
   const [refreshing, setRefreshing] = useState(false)
+  const [viewTimeRange, setViewTimeRange] = useState(null)
   const [advisorOpen, setAdvisorOpen] = useState(false)
   const [advisorReportIds, setAdvisorReportIds] = useState([])
   const [advisorReportSearch, setAdvisorReportSearch] = useState('')
@@ -123,6 +129,14 @@ export function DashboardsView({
   const currentRefreshInterval = current
     ? normalizeDashboardRefreshInterval(current.refreshIntervalSec)
     : 0
+  const configuredTimeRange = current
+    ? normalizeDashboardTimeRange(current.timeRange)
+    : DASHBOARD_DEFAULT_TIME_RANGE
+  // Editing previews the draft range; viewing starts from the saved range and
+  // allows a temporary switch that is never persisted.
+  const activeTimeRange = editing && draft
+    ? normalizeDashboardTimeRange(draft.timeRange)
+    : normalizeDashboardTimeRange(viewTimeRange ?? configuredTimeRange)
   const themeSource = editing && draft ? draft : current
   const activeTheme = themeSource && themeSource.theme ? themeSource.theme : 'classic'
   const customTheme = activeTheme === 'custom'
@@ -186,6 +200,10 @@ export function DashboardsView({
     baselineRef.current = next ? JSON.stringify(next) : ''
     setDraft(next)
   }, [editing, current ? current.id : '', current ? current.updatedAt : ''])
+
+  useEffect(() => {
+    setViewTimeRange(null)
+  }, [current ? current.id : '', current ? current.updatedAt : ''])
 
   useEffect(() => {
     if (!editing || !dirty) return undefined
@@ -252,6 +270,7 @@ export function DashboardsView({
         themeAccent: draft.themeAccent || themeAccentFallback,
         themePalette: activePaletteId,
         refreshIntervalSec: normalizeDashboardRefreshInterval(draft.refreshIntervalSec),
+        timeRange: normalizeDashboardTimeRange(draft.timeRange),
         widgets: draft.widgets.map(({ id, reportId, x, y, w, h }) => ({ id, reportId, x, y, w, h })),
       })
       await onRefresh()
@@ -848,6 +867,9 @@ export function DashboardsView({
               value: templateName, maxLength: 100, disabled: templateImporting,
               onChange: (event) => { setTemplateName(event.target.value); setTemplateError('') },
             })),
+          h('p', { className: 'ts-help' }, T(t, 'dash.template.timeRange', {
+            range: dashboardTimeRangeLabel(t, templateParsed.dashboard.timeRange),
+          })),
           h('div', { className: 'tsTemplateSection' },
             h('h4', { className: 'tsTemplateSectionTitle' }, T(t, 'dash.template.connectionsTitle')),
             h('p', { className: 'ts-help' }, T(t, 'dash.template.connectionsHelp')),
@@ -971,13 +993,28 @@ export function DashboardsView({
   }
 
   const toolbar = h('div', { className: 'tsDashToolbar' },
-    h('div', { className: 'tsDashSelectWrap' },
-      h('label', { className: 'ts-selectLabel', htmlFor: 'ts-dash-select' }, T(t, 'dash.selectLabel')),
-      h('select', {
-        id: 'ts-dash-select', className: 'ts-input ts-select tsDashSelect', value: selectedId || '',
-        disabled: saving,
-        onChange: (event) => selectDashboard(event.target.value),
-      }, dashboards.map((dashboard) => h('option', { key: dashboard.id, value: dashboard.id }, dashboard.name))),
+    h('div', { className: 'tsDashToolbarLeft' },
+      h('div', { className: 'tsDashSelectWrap' },
+        h('label', { className: 'ts-selectLabel', htmlFor: 'ts-dash-select' }, T(t, 'dash.selectLabel')),
+        h('select', {
+          id: 'ts-dash-select', className: 'ts-input ts-select tsDashSelect', value: selectedId || '',
+          disabled: saving,
+          onChange: (event) => selectDashboard(event.target.value),
+        }, dashboards.map((dashboard) => h('option', { key: dashboard.id, value: dashboard.id }, dashboard.name))),
+      ),
+      !editing
+        ? h('div', { className: 'tsDashSelectWrap tsDashRangeWrap' },
+          h('label', { className: 'ts-selectLabel', htmlFor: 'ts-dash-view-timerange' }, T(t, 'dash.viewTimeRange')),
+          h('select', {
+            id: 'ts-dash-view-timerange', className: 'ts-input ts-select tsDashRangeSelect',
+            value: activeTimeRange,
+            title: T(t, 'dash.timeRangeHint'),
+            disabled: saving,
+            onChange: (event) => setViewTimeRange(normalizeDashboardTimeRange(event.target.value)),
+          }, DASHBOARD_TIME_RANGES.map((range) => h('option', { key: range, value: range },
+            dashboardTimeRangeLabel(t, range)))),
+        )
+        : null,
     ),
     h('div', { className: 'tsDashActions' },
       editing
@@ -1106,6 +1143,20 @@ export function DashboardsView({
         h('p', { className: 'ts-help' }, T(t, 'dash.themeCustomHelp')),
       ) : null,
       h('div', { className: 'tsDashThemeField' },
+        h('label', { htmlFor: 'ts-dash-timerange', className: 'ts-selectLabel' }, T(t, 'dash.timeRange')),
+        h('select', {
+          id: 'ts-dash-timerange', className: 'ts-input ts-select',
+          value: normalizeDashboardTimeRange(draft.timeRange),
+          'aria-describedby': 'ts-dash-timerange-help',
+          onChange: (event) => updateDraft({
+            timeRange: normalizeDashboardTimeRange(event.target.value),
+          }),
+        }, DASHBOARD_TIME_RANGES.map((range) => h('option', { key: range, value: range },
+          dashboardTimeRangeLabel(t, range)))),
+      ),
+      h('p', { id: 'ts-dash-timerange-help', className: 'ts-help tsDashRefreshHelp' },
+        T(t, 'dash.timeRangeHint')),
+      h('div', { className: 'tsDashThemeField' },
         h('label', { htmlFor: 'ts-dash-refresh', className: 'ts-selectLabel' }, T(t, 'dash.refreshInterval')),
         h('select', {
           id: 'ts-dash-refresh', className: 'ts-input ts-select',
@@ -1205,6 +1256,7 @@ export function DashboardsView({
         canvasRef,
         refreshNonce,
         refreshIntervalMs: editing ? 0 : currentRefreshInterval * 1000,
+        timeRange: activeTimeRange,
         theme: activeTheme,
         dragging: dragInfo && dragInfo.kind === 'widget' && dragInfo.id === widget.id,
         dropTarget: editing && dragInfo && dragInfo.kind === 'widget' && dropTargetId === widget.id,

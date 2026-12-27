@@ -162,6 +162,10 @@ export function readDashboardTemplate(input) {
     && typeof refreshIntervalSec !== 'number' && typeof refreshIntervalSec !== 'string') {
     return { ok: false, code: 'template-shape' }
   }
+  const timeRange = value.dashboard.timeRange
+  if (timeRange !== undefined && timeRange !== null && typeof timeRange !== 'string') {
+    return { ok: false, code: 'template-shape' }
+  }
   return {
     ok: true,
     template: {
@@ -177,6 +181,7 @@ export function readDashboardTemplate(input) {
         themeAccent: optionalText(value.dashboard.themeAccent, 40),
         themePalette: optionalText(value.dashboard.themePalette, 40),
         refreshIntervalSec: refreshIntervalSec ?? undefined,
+        timeRange: timeRange ?? undefined,
         widgets,
       },
     },

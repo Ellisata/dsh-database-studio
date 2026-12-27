@@ -444,9 +444,12 @@ export const CSS = `
 .tsTemplateSql { margin: 6px 0 0; padding: 8px; max-height: 140px; overflow: auto; border-radius: 6px; background: color-mix(in srgb, var(--ts-ui-label-primary) 4%, var(--ts-ui-bg-base)); color: var(--ts-ui-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .tsTemplateConnRow { align-items: stretch; flex-direction: column; } .tsTemplateConnSelect { flex: 1 1 auto; width: 100%; max-width: none; } }
 .tsDashToolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; margin-bottom: 12px; }
+.tsDashToolbarLeft { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; min-width: 0; }
 .tsDashSelectWrap { display: flex; flex: 1 1 260px; flex-direction: column; gap: 5px; min-width: 0; max-width: 460px; }
+.tsDashRangeWrap { flex: 0 0 auto; max-width: none; }
 .ts-selectLabel { color: var(--ts-ui-label-secondary); font-size: 12px; }
 .tsDashSelect { width: 100%; max-width: 420px; }
+.tsDashRangeSelect { width: auto; min-width: 108px; max-width: 160px; }
 .tsDashActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .tsDashRefreshStatus { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--ts-ui-border-l1); border-radius: 999px; color: var(--ts-ui-label-secondary); font-size: 11.5px; line-height: 1.45; white-space: nowrap; }
 .tsDirtyBadge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ts-ui-state-warn-primary) 13%, transparent); color: var(--ts-ui-state-warn-primary); font-size: 11px; line-height: 1.45; }

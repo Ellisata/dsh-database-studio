@@ -6,6 +6,16 @@ All notable changes to dsh-database-studio are documented here, following
 [Semantic Versioning](https://semver.org/). Chinese entries come first under
 each release, followed by English entries.
 
+## [Unreleased]
+
+### 新增
+
+- **看板时间范围**：看板新增 `timeRange` 配置（`1h` / `6h` / `24h` / `7d` / `30d`，默认 `24h`，旧看板自动按 `24h` 读取），编辑时在「时间范围」中选择；查看状态下工具栏提供「查看时间范围」下拉，可临时切换当前视图的时间范围而不修改保存的配置，切换后组件重新查询、自动刷新也按当前查看范围运行。报表 SQL 新增两个受控时间宏：`{{range}}`（时间范围起点，TDengine 展开为 `NOW() - 24h` 等，InfluxDB 3 展开为 `now() - INTERVAL '24 hours'` 等）和 `{{bucket}}`（与范围匹配的聚合桶宽，TDengine 用于 `INTERVAL({{bucket}})`，InfluxDB 3 用于 `date_bin({{bucket}}, time)`），由宿主在只读校验、时间范围护栏和执行前按连接引擎与看板范围展开；字符串和注释中的宏不会被替换，其余 `{{start}}` 等占位符仍按 `sql-placeholder` 拒绝，`db_query` 不展开宏。未使用宏的报表仍按自身 SQL 执行，报表页预览按默认近 24 小时展开。看板模板导出 / 导入保留 `timeRange`（旧模板缺省为 `24h`）；`db_list_dashboards` / `db_get_dashboard` 返回 `timeRange`，`db_propose_dashboard` / `db_save_dashboard` 支持 `timeRange` 参数；新增 `shared/time-range.js`，报表、看板与工具说明、两种语言的文案和指南同步更新。
+
+### Added
+
+- **Dashboard time range**: dashboards gain a `timeRange` setting (`1h` / `6h` / `24h` / `7d` / `30d`, default `24h`; legacy dashboards read as `24h`) chosen in the editor's **Time range** field. View mode adds a **View time range** dropdown that temporarily switches the current view without changing the saved setting; widgets requery on switch and auto-refresh follows the active view range. Report SQL gains two controlled time macros: `{{range}}` (range start — TDengine expands to `NOW() - 24h`, InfluxDB 3 to `now() - INTERVAL '24 hours'`, and so on) and `{{bucket}}` (matching bucket width — TDengine `INTERVAL({{bucket}})`, InfluxDB 3 `date_bin({{bucket}}, time)`), expanded by the host for the connection engine and dashboard range before the read-only check, time-range guardrail and execution. Macros inside strings and comments are untouched, every other placeholder such as `{{start}}` is still rejected with `sql-placeholder`, and `db_query` never expands macros. Reports without macros keep running their own SQL; report previews expand with the default last 24 hours. Dashboard template export / import preserves `timeRange` (older templates default to `24h`); `db_list_dashboards` / `db_get_dashboard` report `timeRange` and `db_propose_dashboard` / `db_save_dashboard` accept it. Adds `shared/time-range.js` and updates report/dashboard/tool descriptions, both locales and the guides.
+
 ## [0.1.3] - 2026-12-25
 
 ### 新增

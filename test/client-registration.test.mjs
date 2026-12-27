@@ -116,7 +116,7 @@ test('client module loads and registers its main panel and sidebar entry', () =>
   assert.deepEqual(missingZh, [])
   assert.deepEqual(missingEn, [])
   assert.match(source, /connectionRpc\.call\(RPC_CHANNEL, RPC_ENDPOINT, payload, signal\)/)
-  assert.match(source, /callApi\(RPC_ACTIONS\.REPORTS_RUN, \{ id: report\.id \}, \{ signal: controller\.signal \}\)/)
+  assert.match(source, /callApi\(RPC_ACTIONS\.REPORTS_RUN, \{ id: report\.id, timeRange: activeTimeRange \}, \{ signal: controller\.signal \}\)/)
   assert.match(source, /callApi\(RPC_ACTIONS\.SUGGESTIONS_ACCEPT, \{ id: suggestion\.id \}\)/)
   assert.match(source, /callApi\(RPC_ACTIONS\.SUGGESTIONS_DISMISS, \{ id: suggestion\.id \}\)/)
   assert.match(source, /callApi\(RPC_ACTIONS\.SUGGESTIONS_CLEAR, \{\}\)/)

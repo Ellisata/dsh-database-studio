@@ -14,6 +14,7 @@ import {
   DASHBOARD_SERIES_PALETTES,
   DASHBOARD_THEME_PRESETS,
 } from './shared/dashboard-policy.js'
+import { DASHBOARD_TIME_RANGE_OPTIONS } from './shared/time-range.js'
 import { PROPOSE_DASHBOARD_TOOL_NAME, PROPOSE_REPORT_TOOL_NAME } from './shared/tool-names.js'
 
 const DASHBOARD_THEME_IDS = Object.freeze([
@@ -78,6 +79,11 @@ const DASHBOARD_PARAMETER_PROPERTIES = {
     type: 'integer',
     enum: [...DASHBOARD_REFRESH_INTERVAL_OPTIONS],
     description: '可选：自动刷新间隔（秒），0 表示不轮询，默认 0；只有用户要求实时/轮询或投屏时才设置大于 0。',
+  },
+  timeRange: {
+    type: 'string',
+    enum: [...DASHBOARD_TIME_RANGE_OPTIONS],
+    description: '可选：看板时间范围，1h（近 1 小时）、6h（近 6 小时）、24h（近 24 小时）、7d（近 7 天）或 30d（近 30 天），默认 24h。仅对报表 SQL 中使用 {{range}}（时间范围起点）或 {{bucket}}（聚合桶宽）宏的报表生效；未使用宏的报表按自身 SQL 执行。',
   },
   widgets: {
     type: 'array',
@@ -195,7 +201,7 @@ export function createTools(service) {
 
   const queryTool = {
     name: 'db_query',
-    description: `对已配置的时序数据库执行一条只读 SQL，返回列名、行数组、行数、耗时和可选的 warnings 提示。一次仅允许 SELECT / WITH / SHOW / DESCRIBE 等只读语句，禁止写入和管理语句。TDengine 连接按数据库连接，可查询库中任意超级表或子表（配置了默认超级表时优先使用它）；InfluxDB 3 使用 DataFusion SQL。时序查询护栏：扫描普通时序表时必须在 WHERE 中限定时间范围（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'）；既没有时间条件也没有顶层 LIMIT 的查询会被直接拒绝（sql-time-range），只有 LIMIT 没有时间条件时会执行并在 warnings 中返回 time-range-missing，使用固定日期而非相对时间时会提示 time-range-absolute（建议改用相对时间，保存为报表后才能持续滚动）。不支持 {{start}}、\${start}、:start 等模板占位符（sql-placeholder），请直接写相对时间表达式或明确的 ISO 时间。单次查询 20 秒超时，超时不会自动重试，请缩小时间范围或降低查询复杂度。请优先使用聚合、时间窗口和 LIMIT，默认只返回 100 行，最多 200 行。做图时让结果包含时间桶列和数值列；成功的查询可以用 db_save_report 保存为可拖拽的报表。`,
+    description: `对已配置的时序数据库执行一条只读 SQL，返回列名、行数组、行数、耗时和可选的 warnings 提示。一次仅允许 SELECT / WITH / SHOW / DESCRIBE 等只读语句，禁止写入和管理语句。TDengine 连接按数据库连接，可查询库中任意超级表或子表（配置了默认超级表时优先使用它）；InfluxDB 3 使用 DataFusion SQL。时序查询护栏：扫描普通时序表时必须在 WHERE 中限定时间范围（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'）；既没有时间条件也没有顶层 LIMIT 的查询会被直接拒绝（sql-time-range），只有 LIMIT 没有时间条件时会执行并在 warnings 中返回 time-range-missing，使用固定日期而非相对时间时会提示 time-range-absolute（建议改用相对时间，保存为报表后才能持续滚动）。db_query 不支持 {{start}}、\${start}、:start 等模板占位符（sql-placeholder），请直接写相对时间表达式或明确的 ISO 时间；{{range}} / {{bucket}} 时间范围宏仅用于保存后的报表 SQL（由看板时间范围展开），db_query 同样拒绝。单次查询 20 秒超时，超时不会自动重试，请缩小时间范围或降低查询复杂度。请优先使用聚合、时间窗口和 LIMIT，默认只返回 100 行，最多 200 行。做图时让结果包含时间桶列和数值列；成功的查询可以用 db_save_report 保存为可拖拽的报表。`,
     parameters: {
       type: 'object',
       properties: {
@@ -326,14 +332,14 @@ export function createTools(service) {
 
   const saveReportTool = {
     name: 'db_save_report',
-    description: `把一条已通过 db_query 验证的只读查询保存为「数据库工作台」中的报表，之后用户可在看板编辑模式里把它拖入看板。SQL 必须是带时间范围的只读查询：持续刷新的报表请使用数据库原生相对时间表达式（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'），不要写固定日期或 {{start}}、\${start}、:start 等模板占位符（占位符会被 sql-placeholder 拒绝）；既没有时间条件也没有顶层 LIMIT 的 SQL 会被拒绝。支持 line、area、bar、combo（首系列柱状、其余折线）、stackedBar、stackedArea、scatter、heatmap、histogram、dualCombo（首系列左轴柱状、其余右轴折线）、stat、gauge、tank、pie、donut、sparkline、alarmList、stateTimeline、table 图表类型。xField 通常是时间/分类列，yFields 是数值列名数组，均指 SQL 结果列名；省略时由界面自动推断。scatter 的 xField 与 yFields 都应选数值列；heatmap 用 xField 作列、seriesField 作行分类、yFields 首个数值列作颜色值；histogram 用 yFields 首个数值列和 histogramBins 分箱；alarmList 可用 severityField/messageField 映射级别和内容；stateTimeline 用 stateField 映射状态。gauge 和 tank 可用 gaugeMin/gaugeMax/gaugeWarn/gaugeDanger/unit 定义量程阈值和单位；pie/donut 用 xField 分类、yFields 首个数值列计算占比，sparkline 用 xField 和 yFields 首个数值列展示迷你趋势。仅在用户希望保存或做成图表/报表时调用。`,
+    description: `把一条已通过 db_query 验证的只读查询保存为「数据库工作台」中的报表，之后用户可在看板编辑模式里把它拖入看板。SQL 必须是带时间范围的只读查询：持续刷新的报表请使用数据库原生相对时间表达式（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'），或在报表 SQL 中使用受控时间宏 {{range}}（时间范围起点）和 {{bucket}}（聚合桶宽，由看板时间范围决定），由宿主按看板配置的 1h / 6h / 24h / 7d / 30d 展开；不要写固定日期或 {{start}}、\${start}、:start 等其他模板占位符（会被 sql-placeholder 拒绝）；既没有时间条件也没有顶层 LIMIT 的 SQL 会被拒绝（含宏的 SQL 按默认 24h 展开校验）。支持 line、area、bar、combo（首系列柱状、其余折线）、stackedBar、stackedArea、scatter、heatmap、histogram、dualCombo（首系列左轴柱状、其余右轴折线）、stat、gauge、tank、pie、donut、sparkline、alarmList、stateTimeline、table 图表类型。xField 通常是时间/分类列，yFields 是数值列名数组，均指 SQL 结果列名；省略时由界面自动推断。scatter 的 xField 与 yFields 都应选数值列；heatmap 用 xField 作列、seriesField 作行分类、yFields 首个数值列作颜色值；histogram 用 yFields 首个数值列和 histogramBins 分箱；alarmList 可用 severityField/messageField 映射级别和内容；stateTimeline 用 stateField 映射状态。gauge 和 tank 可用 gaugeMin/gaugeMax/gaugeWarn/gaugeDanger/unit 定义量程阈值和单位；pie/donut 用 xField 分类、yFields 首个数值列计算占比，sparkline 用 xField 和 yFields 首个数值列展示迷你趋势。仅在用户希望保存或做成图表/报表时调用。`,
     parameters: {
       type: 'object',
       properties: {
         connectionId: { type: 'string', description: '数据连接 id。' },
         name: { type: 'string', description: '用户可读的报表名称。' },
         description: { type: 'string', description: '可选：一句话说明报表展示什么。' },
-        sql: { type: 'string', description: "已通过 db_query 验证的只读 SQL，必须带时间条件（推荐相对时间，如 TDengine 的 ts >= NOW() - 24h 或 InfluxDB 3 的 time >= now() - INTERVAL '24 hours'）；不要使用模板占位符。" },
+        sql: { type: 'string', description: "已通过 db_query 验证的只读 SQL，必须带时间条件（推荐相对时间，如 TDengine 的 ts >= NOW() - 24h 或 InfluxDB 3 的 time >= now() - INTERVAL '24 hours'）；保存为报表时可使用受控时间宏 {{range}} / {{bucket}} 跟随看板时间范围，其余模板占位符会被拒绝。" },
         ...CHART_PARAMETER_PROPERTIES,
       },
       required: ['connectionId', 'name', 'sql', 'chartType'],
@@ -364,14 +370,14 @@ export function createTools(service) {
 
   const proposeReportTool = {
     name: PROPOSE_REPORT_TOOL_NAME,
-    description: `把一条已通过 db_query 验证的推荐报表提交到「数据库工作台 → 报表」页的「AI 推荐（待确认）」区域，用户在页面里可以直接看到真实图表预览并确认保存；本工具只保存待确认推荐，不写入正式报表，也不代表用户已同意保存。SQL 必须带时间范围并使用相对时间表达式（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'），不要写固定日期或 {{start}}、\${start}、:start 等模板占位符；既没有时间条件也没有顶层 LIMIT 的 SQL 会被拒绝。参数与 db_save_report 的图表配置一致：connectionId、name、description（推荐原因）、sql、chartType、xField、yFields 以及对应图表类型的可选字段。推荐报表时对每条候选调用一次（一次推荐最多 8 条），再输出文字汇总。`,
+    description: `把一条已通过 db_query 验证的推荐报表提交到「数据库工作台 → 报表」页的「AI 推荐（待确认）」区域，用户在页面里可以直接看到真实图表预览并确认保存；本工具只保存待确认推荐，不写入正式报表，也不代表用户已同意保存。SQL 必须带时间范围并使用相对时间表达式（TDengine 如 WHERE ts >= NOW() - 24h，InfluxDB 3 如 WHERE time >= now() - INTERVAL '24 hours'），或在报表 SQL 中使用受控时间宏 {{range}} / {{bucket}} 让看板时间范围生效；不要写固定日期或 {{start}}、\${start}、:start 等其他模板占位符；既没有时间条件也没有顶层 LIMIT 的 SQL 会被拒绝。参数与 db_save_report 的图表配置一致：connectionId、name、description（推荐原因）、sql、chartType、xField、yFields 以及对应图表类型的可选字段。推荐报表时对每条候选调用一次（一次推荐最多 8 条），再输出文字汇总。`,
     parameters: {
       type: 'object',
       properties: {
         connectionId: { type: 'string', description: '数据连接 id。' },
         name: { type: 'string', description: '用户可读的报表名称。' },
         description: { type: 'string', description: '推荐原因，1–2 句话，引用观察到的字段类型、维度基数、时间跨度等证据（最多 500 字）。' },
-        sql: { type: 'string', description: "已通过 db_query 验证的只读 SQL，必须带时间条件（推荐相对时间，如 TDengine 的 ts >= NOW() - 24h 或 InfluxDB 3 的 time >= now() - INTERVAL '24 hours'）；不要使用模板占位符。" },
+        sql: { type: 'string', description: "已通过 db_query 验证的只读 SQL，必须带时间条件（推荐相对时间，如 TDengine 的 ts >= NOW() - 24h 或 InfluxDB 3 的 time >= now() - INTERVAL '24 hours'）；保存为报表时可使用受控时间宏 {{range}} / {{bucket}} 跟随看板时间范围，其余模板占位符会被拒绝。" },
         ...CHART_PARAMETER_PROPERTIES,
       },
       required: ['connectionId', 'name', 'sql', 'chartType'],
@@ -402,7 +408,7 @@ export function createTools(service) {
 
   const listDashboardsTool = {
     name: 'db_list_dashboards',
-    description: '列出「数据库工作台 → 看板」中已保存的看板，返回 id、名称、说明、主题、刷新间隔、组件数量、引用的报表 id 与名称、涉及的数据连接和更新时间，不返回组件坐标与报表 SQL。推荐看板或检查是否已有相同报表组合前使用；需要看板完整布局时再用 db_get_dashboard。',
+    description: '列出「数据库工作台 → 看板」中已保存的看板，返回 id、名称、说明、主题、刷新间隔、时间范围、组件数量、引用的报表 id 与名称、涉及的数据连接和更新时间，不返回组件坐标与报表 SQL。推荐看板或检查是否已有相同报表组合前使用；需要看板完整布局时再用 db_get_dashboard。',
     parameters: {
       type: 'object',
       properties: {},
@@ -424,13 +430,14 @@ export function createTools(service) {
                 description: { type: 'string' },
                 theme: { type: 'string' },
                 refreshIntervalSec: { type: 'integer' },
+                timeRange: { type: 'string' },
                 widgetCount: { type: 'integer' },
                 reportIds: { type: 'array', items: { type: 'string' } },
                 reportNames: { type: 'array', items: { type: 'string' } },
                 connectionNames: { type: 'array', items: { type: 'string' } },
                 updatedAt: { type: 'string' },
               },
-              required: ['id', 'name', 'description', 'theme', 'refreshIntervalSec', 'widgetCount', 'reportIds', 'reportNames', 'connectionNames', 'updatedAt'],
+              required: ['id', 'name', 'description', 'theme', 'refreshIntervalSec', 'timeRange', 'widgetCount', 'reportIds', 'reportNames', 'connectionNames', 'updatedAt'],
             },
           },
         },
@@ -441,7 +448,7 @@ export function createTools(service) {
           return [textBlock('尚未保存任何看板。')]
         }
         return [textBlock(value.dashboards.map((dashboard) =>
-          `${dashboard.id} | ${dashboard.name} | ${dashboard.theme} | widgets=${dashboard.widgetCount} | reports=${dashboard.reportNames.join('、') || '—'}${dashboard.connectionNames.length ? ` | conn=${dashboard.connectionNames.join('、')}` : ''}${dashboard.description ? ` | ${dashboard.description}` : ''}`).join('\n'))]
+          `${dashboard.id} | ${dashboard.name} | ${dashboard.theme} | range=${dashboard.timeRange} | widgets=${dashboard.widgetCount} | reports=${dashboard.reportNames.join('、') || '—'}${dashboard.connectionNames.length ? ` | conn=${dashboard.connectionNames.join('、')}` : ''}${dashboard.description ? ` | ${dashboard.description}` : ''}`).join('\n'))]
       },
     },
     async execute() {
@@ -451,7 +458,7 @@ export function createTools(service) {
 
   const getDashboardTool = {
     name: 'db_get_dashboard',
-    description: '按看板 id 读取「数据库工作台」中一个看板的完整配置，包括名称、说明、主题、刷新间隔和组件列表（每个组件的 reportId、坐标 x/y 与尺寸 w/h），并附带 reportId 到报表名称的映射。复用或调整已有看板前使用；可先用 db_list_dashboards 找到 id。',
+    description: '按看板 id 读取「数据库工作台」中一个看板的完整配置，包括名称、说明、主题、刷新间隔、时间范围和组件列表（每个组件的 reportId、坐标 x/y 与尺寸 w/h），并附带 reportId 到报表名称的映射。复用或调整已有看板前使用；可先用 db_list_dashboards 找到 id。',
     parameters: {
       type: 'object',
       properties: {
@@ -470,6 +477,7 @@ export function createTools(service) {
           description: { type: 'string' },
           theme: { type: 'string' },
           refreshIntervalSec: { type: 'integer' },
+          timeRange: { type: 'string' },
           widgets: { type: 'array' },
           reportNames: { type: 'object' },
           updatedAt: { type: 'string' },
@@ -486,7 +494,7 @@ export function createTools(service) {
 
   const proposeDashboardTool = {
     name: PROPOSE_DASHBOARD_TOOL_NAME,
-    description: '把一份看板方案提交到「数据库工作台 → 看板」页的「AI 推荐（待确认）」区域，用户可在页面里直接看到真实预览（每个组件运行对应报表的查询）并确认保存。参数：name、description（推荐理由）、theme、themePalette（可选）、refreshIntervalSec（可选）和 widgets（每项 { reportId, w, h, x?, y? }，reportId 必须引用已保存报表）。本工具只保存待确认推荐，不写入正式看板，也不代表用户已同意保存；推荐看板时对候选调用一次，再输出文字汇总。',
+    description: '把一份看板方案提交到「数据库工作台 → 看板」页的「AI 推荐（待确认）」区域，用户可在页面里直接看到真实预览（每个组件运行对应报表的查询）并确认保存。参数：name、description（推荐理由）、theme、themePalette（可选）、refreshIntervalSec（可选）、timeRange（可选，1h / 6h / 24h / 7d / 30d，默认 24h）和 widgets（每项 { reportId, w, h, x?, y? }，reportId 必须引用已保存报表）。本工具只保存待确认推荐，不写入正式看板，也不代表用户已同意保存；推荐看板时对候选调用一次，再输出文字汇总。',
     parameters: {
       type: 'object',
       properties: { ...DASHBOARD_PARAMETER_PROPERTIES },
@@ -501,9 +509,10 @@ export function createTools(service) {
           id: { type: 'string' },
           name: { type: 'string' },
           theme: { type: 'string' },
+          timeRange: { type: 'string' },
           widgetCount: { type: 'integer' },
         },
-        required: ['id', 'name', 'theme', 'widgetCount'],
+        required: ['id', 'name', 'theme', 'timeRange', 'widgetCount'],
       },
       render: (_args, value) => [textBlock(`已将看板推荐「${value.name}」（主题: ${value.theme}，组件: ${value.widgetCount} 个）提交到「数据库工作台 → 看板」的 AI 推荐（待确认）；用户可在看板页查看真实预览并确认保存。`)],
     },
@@ -514,6 +523,7 @@ export function createTools(service) {
         id: suggestion.id,
         name: suggestion.name,
         theme: suggestion.theme,
+        timeRange: suggestion.timeRange,
         widgetCount: Array.isArray(suggestion.widgets) ? suggestion.widgets.length : 0,
       }
     },
@@ -521,7 +531,7 @@ export function createTools(service) {
 
   const saveDashboardTool = {
     name: 'db_save_dashboard',
-    description: '把一份看板方案保存为「数据库工作台」中的正式看板。仅在用户明确确认要保存某份看板方案后调用；参数与 db_propose_dashboard 一致：name、description、theme、themePalette（可选）、refreshIntervalSec（可选）和 widgets（reportId 必须引用已保存报表；omit x/y 由服务端按网格自动排布）。未经用户确认不要调用。',
+    description: '把一份看板方案保存为「数据库工作台」中的正式看板。仅在用户明确确认要保存某份看板方案后调用；参数与 db_propose_dashboard 一致：name、description、theme、themePalette（可选）、refreshIntervalSec（可选）、timeRange（可选，1h / 6h / 24h / 7d / 30d，默认 24h）和 widgets（reportId 必须引用已保存报表；omit x/y 由服务端按网格自动排布）。未经用户确认不要调用。',
     parameters: {
       type: 'object',
       properties: { ...DASHBOARD_PARAMETER_PROPERTIES },
@@ -536,9 +546,10 @@ export function createTools(service) {
           id: { type: 'string' },
           name: { type: 'string' },
           theme: { type: 'string' },
+          timeRange: { type: 'string' },
           widgetCount: { type: 'integer' },
         },
-        required: ['id', 'name', 'theme', 'widgetCount'],
+        required: ['id', 'name', 'theme', 'timeRange', 'widgetCount'],
       },
       render: (_args, value) => [textBlock(`已保存看板「${value.name}」（id: ${value.id}，主题: ${value.theme}，组件: ${value.widgetCount} 个）。它已出现在「数据库工作台 → 看板」中。`)],
     },
@@ -549,6 +560,7 @@ export function createTools(service) {
         id: saved.id,
         name: saved.name,
         theme: saved.theme,
+        timeRange: saved.timeRange,
         widgetCount: Array.isArray(saved.widgets) ? saved.widgets.length : 0,
       }
     },

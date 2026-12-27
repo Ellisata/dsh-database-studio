@@ -944,7 +944,7 @@
     "reports.field.connectionPlaceholder": "\u8BF7\u9009\u62E9\u6570\u636E\u8FDE\u63A5",
     "reports.field.chartType": "\u56FE\u8868\u7C7B\u578B",
     "reports.field.sql": "\u53EA\u8BFB SQL",
-    "reports.field.sqlHelp": "\u4EC5\u5141\u8BB8\u5355\u6761\u53EA\u8BFB\u8BED\u53E5\uFF08SELECT / WITH / SHOW / DESCRIBE\uFF09\u3002TDengine \u8FDE\u63A5\u6309\u6570\u636E\u5E93\u8BBF\u95EE\uFF0C\u53EF\u67E5\u8BE2\u5E93\u4E2D\u4EFB\u610F\u8D85\u7EA7\u8868\u6216\u5B50\u8868\u3002\u65F6\u5E8F\u67E5\u8BE2\u8BF7\u5728 WHERE \u4E2D\u9650\u5B9A\u65F6\u95F4\u8303\u56F4\uFF08\u5982 TDengine \u7684 WHERE ts >= NOW() - 24h\u3001InfluxDB 3 \u7684 WHERE time >= now() - INTERVAL '24 hours'\uFF09\uFF1A\u65E2\u6CA1\u6709\u65F6\u95F4\u6761\u4EF6\u4E5F\u6CA1\u6709\u9876\u5C42 LIMIT \u7684\u67E5\u8BE2\u4F1A\u88AB\u62E6\u622A\uFF0C\u53EA\u6709 LIMIT \u65F6\u4F1A\u63D0\u793A\u7F3A\u5C11\u65F6\u95F4\u6761\u4EF6\uFF1B\u5355\u6B21\u67E5\u8BE2 20 \u79D2\u8D85\u65F6\uFF0C\u4E0D\u652F\u6301 {{start}} \u7B49\u6A21\u677F\u5360\u4F4D\u7B26\uFF0C\u6301\u7EED\u5237\u65B0\u7684\u62A5\u8868\u8BF7\u4F7F\u7528\u76F8\u5BF9\u65F6\u95F4\u8868\u8FBE\u5F0F\u3002\u5E94\u7528\u5C42\u6821\u9A8C\u4E0D\u9650\u5236\u8868\u8303\u56F4\u3001JOIN \u6216\u5B50\u67E5\u8BE2\uFF0C\u8BF7\u4F7F\u7528\u6700\u5C0F\u6743\u9650\u7684\u53EA\u8BFB\u6570\u636E\u5E93\u8D26\u53F7\u3002",
+    "reports.field.sqlHelp": "\u4EC5\u5141\u8BB8\u5355\u6761\u53EA\u8BFB\u8BED\u53E5\uFF08SELECT / WITH / SHOW / DESCRIBE\uFF09\u3002TDengine \u8FDE\u63A5\u6309\u6570\u636E\u5E93\u8BBF\u95EE\uFF0C\u53EF\u67E5\u8BE2\u5E93\u4E2D\u4EFB\u610F\u8D85\u7EA7\u8868\u6216\u5B50\u8868\u3002\u65F6\u5E8F\u67E5\u8BE2\u8BF7\u5728 WHERE \u4E2D\u9650\u5B9A\u65F6\u95F4\u8303\u56F4\uFF08\u5982 TDengine \u7684 WHERE ts >= NOW() - 24h\u3001InfluxDB 3 \u7684 WHERE time >= now() - INTERVAL '24 hours'\uFF09\uFF1A\u65E2\u6CA1\u6709\u65F6\u95F4\u6761\u4EF6\u4E5F\u6CA1\u6709\u9876\u5C42 LIMIT \u7684\u67E5\u8BE2\u4F1A\u88AB\u62E6\u622A\uFF0C\u53EA\u6709 LIMIT \u65F6\u4F1A\u63D0\u793A\u7F3A\u5C11\u65F6\u95F4\u6761\u4EF6\uFF1B\u5355\u6B21\u67E5\u8BE2 20 \u79D2\u8D85\u65F6\uFF0C\u4E0D\u652F\u6301 {{start}} \u7B49\u6A21\u677F\u5360\u4F4D\u7B26\uFF0C\u6301\u7EED\u5237\u65B0\u7684\u62A5\u8868\u8BF7\u4F7F\u7528\u76F8\u5BF9\u65F6\u95F4\u8868\u8FBE\u5F0F\u3002\u653E\u8FDB\u770B\u677F\u7684\u62A5\u8868\u53EF\u6539\u7528\u53D7\u63A7\u65F6\u95F4\u5B8F {{range}}\uFF08\u65F6\u95F4\u8303\u56F4\u8D77\u70B9\uFF0C\u5982 WHERE ts >= {{range}}\uFF09\u548C {{bucket}}\uFF08\u805A\u5408\u6876\u5BBD\uFF0C\u5982 INTERVAL({{bucket}}) / date_bin({{bucket}}, time)\uFF09\uFF0C\u7531\u770B\u677F\u65F6\u95F4\u8303\u56F4\u5C55\u5F00\uFF1B\u9884\u89C8\u6309\u8FD1 24 \u5C0F\u65F6\u5C55\u5F00\u3002\u5E94\u7528\u5C42\u6821\u9A8C\u4E0D\u9650\u5236\u8868\u8303\u56F4\u3001JOIN \u6216\u5B50\u67E5\u8BE2\uFF0C\u8BF7\u4F7F\u7528\u6700\u5C0F\u6743\u9650\u7684\u53EA\u8BFB\u6570\u636E\u5E93\u8D26\u53F7\u3002",
     "reports.field.sqlPlaceholderTd": "SELECT _wstart AS ts, AVG(temp) AS avg_temp\nFROM meters\nWHERE ts >= NOW() - 24h\nINTERVAL(1h)\nORDER BY ts",
     "reports.field.sqlPlaceholderInflux": "SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(value) AS avg_value\nFROM cpu\nWHERE time >= now() - INTERVAL '24 hours'\nGROUP BY 1\nORDER BY 1",
     "reports.field.xField": "\u6A2A\u8F74 / \u65F6\u95F4\u5217",
@@ -1135,6 +1135,7 @@
     "dash.suggestions.widgetCount": "{count} \u4E2A\u7EC4\u4EF6",
     "dash.suggestions.noRefresh": "\u4E0D\u81EA\u52A8\u5237\u65B0",
     "dash.suggestions.refreshInterval": "\u81EA\u52A8\u5237\u65B0\uFF1A{interval}",
+    "dash.suggestions.timeRange": "\u65F6\u95F4\u8303\u56F4\uFF1A{range}",
     "dash.suggestions.previewAria": "\u770B\u677F\u9884\u89C8",
     "dash.suggestions.accepted": "\u5DF2\u5C06\u300C{name}\u300D\u4FDD\u5B58\u4E3A\u770B\u677F\u3002",
     "dash.suggestions.dismissed": "\u5DF2\u5FFD\u7565\u8BE5\u770B\u677F\u63A8\u8350\u3002",
@@ -1155,6 +1156,14 @@
     "dash.refreshEveryHours": "\u6BCF {hours} \u5C0F\u65F6",
     "dash.refreshHint": "\u4FDD\u5B58\u540E\u6309\u6240\u9009\u95F4\u9694\u81EA\u52A8\u91CD\u65B0\u8FD0\u884C\u770B\u677F\u4E2D\u7684\u62A5\u8868\u5E76\u8BFB\u53D6\u6700\u65B0\u6570\u636E\u3002\u7F16\u8F91\u770B\u677F\u65F6\u6682\u505C\uFF0C\u79BB\u5F00\u770B\u677F\u6216\u9009\u62E9\u300C\u4E0D\u8F6E\u8BE2\u300D\u540E\u505C\u6B62\u3002",
     "dash.refreshActive": "\u81EA\u52A8\u5237\u65B0\uFF1A{interval}",
+    "dash.timeRange": "\u65F6\u95F4\u8303\u56F4",
+    "dash.timeRange.1h": "\u8FD1 1 \u5C0F\u65F6",
+    "dash.timeRange.6h": "\u8FD1 6 \u5C0F\u65F6",
+    "dash.timeRange.24h": "\u8FD1 24 \u5C0F\u65F6",
+    "dash.timeRange.7d": "\u8FD1 7 \u5929",
+    "dash.timeRange.30d": "\u8FD1 30 \u5929",
+    "dash.timeRangeHint": "\u770B\u677F\u5185\u62A5\u8868 SQL \u4F7F\u7528 {{range}}\uFF08\u65F6\u95F4\u8303\u56F4\u8D77\u70B9\uFF09\u548C {{bucket}}\uFF08\u805A\u5408\u6876\u5BBD\uFF09\u65F6\u4F1A\u6309\u6B64\u65F6\u95F4\u8303\u56F4\u5C55\u5F00\uFF1B\u672A\u4F7F\u7528\u5B8F\u7684\u62A5\u8868\u4ECD\u6309\u81EA\u8EAB SQL \u6267\u884C\u3002\u62A5\u8868\u9875\u5355\u72EC\u9884\u89C8\u65F6\u9ED8\u8BA4\u6309\u8FD1 24 \u5C0F\u65F6\u5C55\u5F00\u3002",
+    "dash.viewTimeRange": "\u67E5\u770B\u65F6\u95F4\u8303\u56F4",
     "dash.loading": "\u6B63\u5728\u52A0\u8F7D\u6570\u636E\u2026",
     "dash.template.export": "\u5BFC\u51FA\u6A21\u677F",
     "dash.template.exporting": "\u6B63\u5728\u5BFC\u51FA\u2026",
@@ -1171,6 +1180,7 @@
     "dash.template.preview": "\u89E3\u6790\u5E76\u53EA\u8BFB\u9884\u89C8",
     "dash.template.previewTitle": "\u6A21\u677F\u9884\u89C8\uFF08\u53EA\u8BFB\uFF09",
     "dash.template.summary": "{reports} \u5F20\u62A5\u8868 \xB7 {widgets} \u4E2A\u7EC4\u4EF6 \xB7 \u4E3B\u9898 {theme}",
+    "dash.template.timeRange": "\u5BFC\u5165\u540E\u7684\u65F6\u95F4\u8303\u56F4\uFF1A{range}",
     "dash.template.dashboardName": "\u5BFC\u5165\u540E\u7684\u770B\u677F\u540D\u79F0",
     "dash.template.connectionsTitle": "\u8FDE\u63A5\u5360\u4F4D\u7B26",
     "dash.template.connectionsHelp": "\u4E3A\u6BCF\u4E2A\u5360\u4F4D\u7B26\u9009\u62E9\u672C\u673A\u5DF2\u6709\u7684\u540C\u7C7B\u578B\u6570\u636E\u8FDE\u63A5\uFF1B\u5BFC\u5165\u540E\u62A5\u8868\u4F1A\u7ED1\u5B9A\u5230\u6240\u9009\u8FDE\u63A5\u3002",
@@ -1612,7 +1622,7 @@
     "reports.field.connectionPlaceholder": "Choose a data connection",
     "reports.field.chartType": "Chart type",
     "reports.field.sql": "Read-only SQL",
-    "reports.field.sqlHelp": "One read-only statement (SELECT / WITH / SHOW / DESCRIBE) is allowed. TDengine connects at the database level and can query any super or child table in it. Bound time-series queries with a WHERE time condition (TDengine: WHERE ts >= NOW() - 24h; InfluxDB 3: WHERE time >= now() - INTERVAL '24 hours'): queries with neither a time condition nor a top-level LIMIT are rejected, LIMIT-only queries get a missing-time-range warning, each query times out after 20 seconds, and template placeholders such as {{start}} are rejected. Use relative time expressions for reports that refresh. This is an application check, not table-scope, JOIN or subquery isolation; use a least-privilege read-only database account.",
+    "reports.field.sqlHelp": "One read-only statement (SELECT / WITH / SHOW / DESCRIBE) is allowed. TDengine connects at the database level and can query any super or child table in it. Bound time-series queries with a WHERE time condition (TDengine: WHERE ts >= NOW() - 24h; InfluxDB 3: WHERE time >= now() - INTERVAL '24 hours'): queries with neither a time condition nor a top-level LIMIT are rejected, LIMIT-only queries get a missing-time-range warning, each query times out after 20 seconds, and template placeholders such as {{start}} are rejected. Use relative time expressions for reports that refresh. Reports placed on a dashboard may instead use the controlled macros {{range}} (range start, e.g. WHERE ts >= {{range}}) and {{bucket}} (bucket width, e.g. INTERVAL({{bucket}}) / date_bin({{bucket}}, time)), expanded from the dashboard time range; previews expand with the last 24 hours. This is an application check, not table-scope, JOIN or subquery isolation; use a least-privilege read-only database account.",
     "reports.field.sqlPlaceholderTd": "SELECT _wstart AS ts, AVG(temp) AS avg_temp\nFROM meters\nWHERE ts >= NOW() - 24h\nINTERVAL(1h)\nORDER BY ts",
     "reports.field.sqlPlaceholderInflux": "SELECT date_bin(INTERVAL '1 hour', time) AS ts, avg(value) AS avg_value\nFROM cpu\nWHERE time >= now() - INTERVAL '24 hours'\nGROUP BY 1\nORDER BY 1",
     "reports.field.xField": "X / time column",
@@ -1803,6 +1813,7 @@
     "dash.suggestions.widgetCount": "{count} widgets",
     "dash.suggestions.noRefresh": "No auto-refresh",
     "dash.suggestions.refreshInterval": "Auto-refresh: {interval}",
+    "dash.suggestions.timeRange": "Time range: {range}",
     "dash.suggestions.previewAria": "Dashboard preview",
     "dash.suggestions.accepted": 'Saved "{name}" as a dashboard.',
     "dash.suggestions.dismissed": "Dashboard suggestion dismissed.",
@@ -1823,6 +1834,14 @@
     "dash.refreshEveryHours": "Every {hours} hours",
     "dash.refreshHint": "After saving, rerun dashboard reports and read the latest data at this interval. Paused while editing; stops when leaving the dashboard or choosing No polling.",
     "dash.refreshActive": "Auto refresh: {interval}",
+    "dash.timeRange": "Time range",
+    "dash.timeRange.1h": "Last hour",
+    "dash.timeRange.6h": "Last 6 hours",
+    "dash.timeRange.24h": "Last 24 hours",
+    "dash.timeRange.7d": "Last 7 days",
+    "dash.timeRange.30d": "Last 30 days",
+    "dash.timeRangeHint": "Reports whose SQL uses {{range}} (range start) and {{bucket}} (aggregation bucket) expand to this range; reports without macros still run their own SQL. Standalone report previews expand with the last 24 hours.",
+    "dash.viewTimeRange": "View time range",
     "dash.loading": "Loading data\u2026",
     "dash.template.export": "Export template",
     "dash.template.exporting": "Exporting\u2026",
@@ -1839,6 +1858,7 @@
     "dash.template.preview": "Parse & preview",
     "dash.template.previewTitle": "Template preview (read-only)",
     "dash.template.summary": "{reports} reports \xB7 {widgets} widgets \xB7 theme {theme}",
+    "dash.template.timeRange": "Time range after import: {range}",
     "dash.template.dashboardName": "Dashboard name after import",
     "dash.template.connectionsTitle": "Connection placeholders",
     "dash.template.connectionsHelp": "Pick an existing local connection of the same kind for each placeholder; imported reports bind to the selected connection.",
@@ -8953,6 +8973,47 @@ ${formatValue(value)}`;
   var DASHBOARD_ADVISOR_SKILL_NAME = "db-dashboard-advisor";
   var DASHBOARD_ADVISOR_MAX_REPORTS = 12;
 
+  // shared/time-range.js
+  var DASHBOARD_TIME_RANGE_OPTIONS = Object.freeze(["1h", "6h", "24h", "7d", "30d"]);
+  var DASHBOARD_DEFAULT_TIME_RANGE = "24h";
+  var DASHBOARD_TIME_RANGE_MACROS = Object.freeze(["range", "bucket"]);
+  var RANGE_SPECS = Object.freeze({
+    "1h": Object.freeze({
+      tdengine: "1h",
+      tdengineBucket: "1m",
+      influxdb3: "INTERVAL '1 hour'",
+      influxdb3Bucket: "INTERVAL '1 minute'"
+    }),
+    "6h": Object.freeze({
+      tdengine: "6h",
+      tdengineBucket: "5m",
+      influxdb3: "INTERVAL '6 hours'",
+      influxdb3Bucket: "INTERVAL '5 minutes'"
+    }),
+    "24h": Object.freeze({
+      tdengine: "24h",
+      tdengineBucket: "1h",
+      influxdb3: "INTERVAL '24 hours'",
+      influxdb3Bucket: "INTERVAL '1 hour'"
+    }),
+    "7d": Object.freeze({
+      tdengine: "7d",
+      tdengineBucket: "6h",
+      influxdb3: "INTERVAL '7 days'",
+      influxdb3Bucket: "INTERVAL '6 hours'"
+    }),
+    "30d": Object.freeze({
+      tdengine: "30d",
+      tdengineBucket: "1d",
+      influxdb3: "INTERVAL '30 days'",
+      influxdb3Bucket: "INTERVAL '1 day'"
+    })
+  });
+  function normalizeDashboardTimeRange(value, fallback = DASHBOARD_DEFAULT_TIME_RANGE) {
+    const key = typeof value === "string" ? value.trim().toLowerCase() : "";
+    return Object.prototype.hasOwnProperty.call(RANGE_SPECS, key) ? key : fallback;
+  }
+
   // src/client/dashboard-logic.js
   function cloneDashboard(dashboard) {
     return JSON.parse(JSON.stringify(dashboard));
@@ -8961,6 +9022,9 @@ ${formatValue(value)}`;
     if (seconds >= 3600) return T(t, "dash.refreshEveryHours", { hours: seconds / 3600 });
     if (seconds >= 60) return T(t, "dash.refreshEveryMinutes", { minutes: seconds / 60 });
     return T(t, "dash.refreshEverySeconds", { seconds });
+  }
+  function dashboardTimeRangeLabel(t, range) {
+    return T(t, `dash.timeRange.${normalizeDashboardTimeRange(range)}`);
   }
   function startDashboardPolling({
     intervalMs,
@@ -9180,6 +9244,10 @@ ${formatValue(value)}`;
     if (refreshIntervalSec !== void 0 && refreshIntervalSec !== null && typeof refreshIntervalSec !== "number" && typeof refreshIntervalSec !== "string") {
       return { ok: false, code: "template-shape" };
     }
+    const timeRange = value.dashboard.timeRange;
+    if (timeRange !== void 0 && timeRange !== null && typeof timeRange !== "string") {
+      return { ok: false, code: "template-shape" };
+    }
     return {
       ok: true,
       template: {
@@ -9195,6 +9263,7 @@ ${formatValue(value)}`;
           themeAccent: optionalText(value.dashboard.themeAccent, 40),
           themePalette: optionalText(value.dashboard.themePalette, 40),
           refreshIntervalSec: refreshIntervalSec ?? void 0,
+          timeRange: timeRange ?? void 0,
           widgets
         }
       }
@@ -9280,7 +9349,7 @@ ${formatValue(value)}`;
   }
 
   // src/client/dashboard-widget.js
-  function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, t, theme }) {
+  function WidgetData({ report, refreshNonce, refreshIntervalMs = 0, timeRange, t, theme }) {
     const [result, setResult] = useState(null);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -9288,13 +9357,15 @@ ${formatValue(value)}`;
     const [retryNonce, setRetryNonce] = useState(0);
     const [pollNonce, setPollNonce] = useState(0);
     const yKey = Array.isArray(report.yFields) ? report.yFields.join("\0") : "";
+    const activeTimeRange = normalizeDashboardTimeRange(timeRange);
     const sourceKey = JSON.stringify([
       report.id,
       report.sql,
       report.connectionId,
       report.chartType,
       report.xField,
-      yKey
+      yKey,
+      activeTimeRange
     ]);
     const sourceKeyRef = useRef(null);
     useEffect(() => {
@@ -9312,7 +9383,7 @@ ${formatValue(value)}`;
       } else {
         setRefreshing(true);
       }
-      callApi(RPC_ACTIONS.REPORTS_RUN, { id: report.id }, { signal: controller.signal }).then((value) => {
+      callApi(RPC_ACTIONS.REPORTS_RUN, { id: report.id, timeRange: activeTimeRange }, { signal: controller.signal }).then((value) => {
         if (!alive || controller.signal.aborted) return;
         setResult(value);
         setError("");
@@ -9348,6 +9419,7 @@ ${formatValue(value)}`;
       report.chartType,
       report.xField,
       yKey,
+      activeTimeRange,
       refreshNonce,
       retryNonce
     ]);
@@ -9412,6 +9484,7 @@ ${formatValue(value)}`;
     canvasRef,
     refreshNonce,
     refreshIntervalMs,
+    timeRange,
     theme,
     onResize,
     onRemove,
@@ -9561,7 +9634,7 @@ ${formatValue(value)}`;
       h(
         "div",
         { className: "tsWidgetBody" },
-        h(WidgetData, { report, refreshNonce, refreshIntervalMs, t, theme })
+        h(WidgetData, { report, refreshNonce, refreshIntervalMs, timeRange, t, theme })
       ),
       editing ? h("button", {
         type: "button",
@@ -9586,7 +9659,7 @@ ${formatValue(value)}`;
     if (["sea", "forest", "amber", "violet"].includes(theme)) return T(t, `dash.themePreset.${theme}`);
     return theme;
   }
-  function SuggestionWidgetPreview({ widget, report, t, theme }) {
+  function SuggestionWidgetPreview({ widget, report, timeRange, t, theme }) {
     const span = Math.max(3, Math.min(12, Number(widget.w) || 6));
     if (!report) {
       return h("div", {
@@ -9615,7 +9688,7 @@ ${formatValue(value)}`;
       h(
         "div",
         { className: "tsDashSuggestWidgetBody" },
-        h(WidgetData, { report, refreshNonce: 0, refreshIntervalMs: 0, t, theme })
+        h(WidgetData, { report, refreshNonce: 0, refreshIntervalMs: 0, timeRange, t, theme })
       )
     );
   }
@@ -9623,6 +9696,7 @@ ${formatValue(value)}`;
     const widgets = sortWidgetsByPosition(Array.isArray(suggestion.widgets) ? suggestion.widgets : []);
     const theme = suggestion.theme || "classic";
     const refreshSeconds = normalizeDashboardRefreshInterval(suggestion.refreshIntervalSec);
+    const timeRange = normalizeDashboardTimeRange(suggestion.timeRange);
     const description = suggestion.description || "";
     return h(
       "article",
@@ -9672,6 +9746,10 @@ ${formatValue(value)}`;
         h("span", { className: "tsReportDb" }, T(t, "dash.suggestions.widgetCount", { count: widgets.length })),
         h("span", { className: "tsDot", "aria-hidden": true }, "\xB7"),
         h("span", { className: "tsReportDb" }, refreshSeconds > 0 ? T(t, "dash.suggestions.refreshInterval", { interval: dashboardRefreshLabel(t, refreshSeconds) }) : T(t, "dash.suggestions.noRefresh")),
+        h("span", { className: "tsDot", "aria-hidden": true }, "\xB7"),
+        h("span", { className: "tsReportDb" }, T(t, "dash.suggestions.timeRange", {
+          range: dashboardTimeRangeLabel(t, timeRange)
+        })),
         h("span", { className: "tsBadge tsSuggestionTag" }, T(t, "dash.suggestions.pendingTag"))
       ),
       h(
@@ -9681,6 +9759,7 @@ ${formatValue(value)}`;
           key: widget.id || widget.reportId,
           widget,
           report: reportById.get(widget.reportId),
+          timeRange,
           t,
           theme
         }))
@@ -9878,6 +9957,7 @@ ${formatValue(value)}`;
     const [dropTargetId, setDropTargetId] = useState(null);
     const [refreshNonce, setRefreshNonce] = useState(0);
     const [refreshing, setRefreshing] = useState(false);
+    const [viewTimeRange, setViewTimeRange] = useState(null);
     const [advisorOpen, setAdvisorOpen] = useState(false);
     const [advisorReportIds, setAdvisorReportIds] = useState([]);
     const [advisorReportSearch, setAdvisorReportSearch] = useState("");
@@ -9898,6 +9978,8 @@ ${formatValue(value)}`;
     const refreshInFlightRef = useRef(false);
     const current = dashboards.find((dashboard) => dashboard.id === selectedId) || null;
     const currentRefreshInterval = current ? normalizeDashboardRefreshInterval(current.refreshIntervalSec) : 0;
+    const configuredTimeRange = current ? normalizeDashboardTimeRange(current.timeRange) : DASHBOARD_DEFAULT_TIME_RANGE;
+    const activeTimeRange = editing && draft ? normalizeDashboardTimeRange(draft.timeRange) : normalizeDashboardTimeRange(viewTimeRange ?? configuredTimeRange);
     const themeSource = editing && draft ? draft : current;
     const activeTheme = themeSource && themeSource.theme ? themeSource.theme : "classic";
     const customTheme = activeTheme === "custom";
@@ -9948,6 +10030,9 @@ ${formatValue(value)}`;
       baselineRef.current = next ? JSON.stringify(next) : "";
       setDraft(next);
     }, [editing, current ? current.id : "", current ? current.updatedAt : ""]);
+    useEffect(() => {
+      setViewTimeRange(null);
+    }, [current ? current.id : "", current ? current.updatedAt : ""]);
     useEffect(() => {
       if (!editing || !dirty) return void 0;
       return onBeforeUnload((event) => {
@@ -10010,6 +10095,7 @@ ${formatValue(value)}`;
           themeAccent: draft.themeAccent || themeAccentFallback,
           themePalette: activePaletteId,
           refreshIntervalSec: normalizeDashboardRefreshInterval(draft.refreshIntervalSec),
+          timeRange: normalizeDashboardTimeRange(draft.timeRange),
           widgets: draft.widgets.map(({ id, reportId, x, y, w, h: h2 }) => ({ id, reportId, x, y, w, h: h2 }))
         });
         await onRefresh();
@@ -10672,6 +10758,9 @@ ${formatValue(value)}`;
             }
           })
         ),
+        h("p", { className: "ts-help" }, T(t, "dash.template.timeRange", {
+          range: dashboardTimeRangeLabel(t, templateParsed.dashboard.timeRange)
+        })),
         h(
           "div",
           { className: "tsTemplateSection" },
@@ -10848,15 +10937,36 @@ ${formatValue(value)}`;
       { className: "tsDashToolbar" },
       h(
         "div",
-        { className: "tsDashSelectWrap" },
-        h("label", { className: "ts-selectLabel", htmlFor: "ts-dash-select" }, T(t, "dash.selectLabel")),
-        h("select", {
-          id: "ts-dash-select",
-          className: "ts-input ts-select tsDashSelect",
-          value: selectedId || "",
-          disabled: saving,
-          onChange: (event) => selectDashboard(event.target.value)
-        }, dashboards.map((dashboard) => h("option", { key: dashboard.id, value: dashboard.id }, dashboard.name)))
+        { className: "tsDashToolbarLeft" },
+        h(
+          "div",
+          { className: "tsDashSelectWrap" },
+          h("label", { className: "ts-selectLabel", htmlFor: "ts-dash-select" }, T(t, "dash.selectLabel")),
+          h("select", {
+            id: "ts-dash-select",
+            className: "ts-input ts-select tsDashSelect",
+            value: selectedId || "",
+            disabled: saving,
+            onChange: (event) => selectDashboard(event.target.value)
+          }, dashboards.map((dashboard) => h("option", { key: dashboard.id, value: dashboard.id }, dashboard.name)))
+        ),
+        !editing ? h(
+          "div",
+          { className: "tsDashSelectWrap tsDashRangeWrap" },
+          h("label", { className: "ts-selectLabel", htmlFor: "ts-dash-view-timerange" }, T(t, "dash.viewTimeRange")),
+          h("select", {
+            id: "ts-dash-view-timerange",
+            className: "ts-input ts-select tsDashRangeSelect",
+            value: activeTimeRange,
+            title: T(t, "dash.timeRangeHint"),
+            disabled: saving,
+            onChange: (event) => setViewTimeRange(normalizeDashboardTimeRange(event.target.value))
+          }, DASHBOARD_TIME_RANGE_OPTIONS.map((range) => h(
+            "option",
+            { key: range, value: range },
+            dashboardTimeRangeLabel(t, range)
+          )))
+        ) : null
       ),
       h(
         "div",
@@ -11061,6 +11171,29 @@ ${formatValue(value)}`;
       h(
         "div",
         { className: "tsDashThemeField" },
+        h("label", { htmlFor: "ts-dash-timerange", className: "ts-selectLabel" }, T(t, "dash.timeRange")),
+        h("select", {
+          id: "ts-dash-timerange",
+          className: "ts-input ts-select",
+          value: normalizeDashboardTimeRange(draft.timeRange),
+          "aria-describedby": "ts-dash-timerange-help",
+          onChange: (event) => updateDraft({
+            timeRange: normalizeDashboardTimeRange(event.target.value)
+          })
+        }, DASHBOARD_TIME_RANGE_OPTIONS.map((range) => h(
+          "option",
+          { key: range, value: range },
+          dashboardTimeRangeLabel(t, range)
+        )))
+      ),
+      h(
+        "p",
+        { id: "ts-dash-timerange-help", className: "ts-help tsDashRefreshHelp" },
+        T(t, "dash.timeRangeHint")
+      ),
+      h(
+        "div",
+        { className: "tsDashThemeField" },
         h("label", { htmlFor: "ts-dash-refresh", className: "ts-selectLabel" }, T(t, "dash.refreshInterval")),
         h("select", {
           id: "ts-dash-refresh",
@@ -11173,6 +11306,7 @@ ${formatValue(value)}`;
           canvasRef,
           refreshNonce,
           refreshIntervalMs: editing ? 0 : currentRefreshInterval * 1e3,
+          timeRange: activeTimeRange,
           theme: activeTheme,
           dragging: dragInfo && dragInfo.kind === "widget" && dragInfo.id === widget.id,
           dropTarget: editing && dragInfo && dragInfo.kind === "widget" && dropTargetId === widget.id,
@@ -11679,9 +11813,12 @@ ${formatValue(value)}`;
 .tsTemplateSql { margin: 6px 0 0; padding: 8px; max-height: 140px; overflow: auto; border-radius: 6px; background: color-mix(in srgb, var(--ts-ui-label-primary) 4%, var(--ts-ui-bg-base)); color: var(--ts-ui-label-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .tsTemplateConnRow { align-items: stretch; flex-direction: column; } .tsTemplateConnSelect { flex: 1 1 auto; width: 100%; max-width: none; } }
 .tsDashToolbar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; margin-bottom: 12px; }
+.tsDashToolbarLeft { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; min-width: 0; }
 .tsDashSelectWrap { display: flex; flex: 1 1 260px; flex-direction: column; gap: 5px; min-width: 0; max-width: 460px; }
+.tsDashRangeWrap { flex: 0 0 auto; max-width: none; }
 .ts-selectLabel { color: var(--ts-ui-label-secondary); font-size: 12px; }
 .tsDashSelect { width: 100%; max-width: 420px; }
+.tsDashRangeSelect { width: auto; min-width: 108px; max-width: 160px; }
 .tsDashActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .tsDashRefreshStatus { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--ts-ui-border-l1); border-radius: 999px; color: var(--ts-ui-label-secondary); font-size: 11.5px; line-height: 1.45; white-space: nowrap; }
 .tsDirtyBadge { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--ts-ui-state-warn-primary) 13%, transparent); color: var(--ts-ui-state-warn-primary); font-size: 11px; line-height: 1.45; }

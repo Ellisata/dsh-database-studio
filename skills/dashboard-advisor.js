@@ -27,6 +27,7 @@ const DASHBOARD_ADVISOR_CONTENT = `# 看板推荐
 - 每条推荐的理由必须引用实际观察到的证据：被引用报表的名称、图表类型、所属连接、更新时间，以及是否已被现有看板引用或看板中的摆放逻辑；不要写空泛套话。
 - 主题只能从预置 id 中选择：\`classic\`、\`sea\`、\`forest\`、\`amber\`、\`violet\`、\`cockpit\`、\`cockpit-frost\`、\`cockpit-deep\`、\`cockpit-mist\`、\`cockpit-galaxy\`；默认 \`classic\`。驾驶舱主题（cockpit*）只在用户提到投屏、大屏、驾驶舱时选择。
 - \`refreshIntervalSec\` 只能取 \`0\`、\`5\`、\`10\`、\`30\`、\`60\`、\`300\`、\`900\`、\`1800\`、\`3600\`，默认 \`0\`（不轮询）；用户没有明确要求实时刷新或投屏时，不要设置大于 0 的间隔。
+- \`timeRange\` 只能取 \`1h\`、\`6h\`、\`24h\`、\`7d\`、\`30d\`，默认 \`24h\`；它只影响 SQL 中使用 \`{{range}}\` / \`{{bucket}}\` 时间宏的报表（按看板时间范围展开），未使用宏的报表按自身 SQL 执行。用户没有明确指定时间范围时用 \`24h\`，并在推荐理由或说明里写明所选时间范围。
 
 ## 1. 确定范围
 
@@ -78,16 +79,16 @@ const DASHBOARD_ADVISOR_CONTENT = `# 看板推荐
 
 ## 5. 必须提交与汇总
 
-对每个候选看板调用一次 \`db_propose_dashboard\`（传入 name、description、theme、themePalette、refreshIntervalSec 和 widgets；description 写 1–2 句推荐理由并引用第 2、3 步观察到的证据），候选会出现在「数据库工作台 → 看板」页的「AI 推荐（待确认）」区域并显示真实预览；一次推荐最多提交 3 条。未经用户明确确认，不要调用 \`db_save_dashboard\`。
+对每个候选看板调用一次 \`db_propose_dashboard\`（传入 name、description、theme、themePalette、refreshIntervalSec、timeRange 和 widgets；description 写 1–2 句推荐理由并引用第 2、3 步观察到的证据），候选会出现在「数据库工作台 → 看板」页的「AI 推荐（待确认）」区域并显示真实预览；一次推荐最多提交 3 条。未经用户明确确认，不要调用 \`db_save_dashboard\`。
 
 随后输出文字汇总（顺序与提交顺序一致），每条包含：
 
 1. 名称：与 db_propose_dashboard 的 name 一致。
-2. 主题与刷新间隔：中文名称并附 id（如「经典浅色（classic），不自动刷新」）。
+2. 主题、刷新间隔与时间范围：中文名称并附 id（如「经典浅色（classic），不自动刷新，近 24 小时（24h）」）。
 3. 组件清单：表格列出报表名称、图表类型、尺寸与摆放理由。
 4. 推荐理由：1–2 句话，引用第 2、3 步观察到的证据（报表组合、连接、被引用情况、布局取舍）。
 
-在汇总中提示用户：到「数据库工作台 → 看板」页的「AI 推荐（待确认）」查看每个候选的真实预览，并可在页面里直接「保存为看板」或「忽略」。用户在对话中明确确认要保存某个候选时，才调用 \`db_save_dashboard\`，参数沿用对应 \`db_propose_dashboard\` 的 name、description、theme、themePalette、refreshIntervalSec 和 widgets。用户继续追问但没有确认时，不要调用 \`db_save_dashboard\`。
+在汇总中提示用户：到「数据库工作台 → 看板」页的「AI 推荐（待确认）」查看每个候选的真实预览，并可在页面里直接「保存为看板」或「忽略」。用户在对话中明确确认要保存某个候选时，才调用 \`db_save_dashboard\`，参数沿用对应 \`db_propose_dashboard\` 的 name、description、theme、themePalette、refreshIntervalSec、timeRange 和 widgets。用户继续追问但没有确认时，不要调用 \`db_save_dashboard\`。
 `
 
 /** Build the embedded runtime dashboard-advisor skill definition. */

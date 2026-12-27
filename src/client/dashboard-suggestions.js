@@ -11,11 +11,12 @@ import { T, cx } from './utils.js'
 import { requestFrame } from './host-adapter.js'
 import { Icon } from './ui.js'
 import { WidgetData } from './dashboard-widget.js'
-import { dashboardRefreshLabel } from './dashboard-logic.js'
+import { dashboardRefreshLabel, dashboardTimeRangeLabel } from './dashboard-logic.js'
 import { chartTypeLabel } from './report-logic.js'
 import { DASHBOARD_COCKPIT_LABEL_KEYS } from './constants.js'
 import { sortWidgetsByPosition } from '../../shared/dashboard-grid.js'
 import { normalizeDashboardRefreshInterval } from '../../shared/dashboard-policy.js'
+import { normalizeDashboardTimeRange } from '../../shared/time-range.js'
 
 function suggestionThemeLabel(t, theme) {
   if (theme === 'classic' || !theme) return T(t, 'dash.themeClassic')
@@ -25,7 +26,7 @@ function suggestionThemeLabel(t, theme) {
   return theme
 }
 
-function SuggestionWidgetPreview({ widget, report, t, theme }) {
+function SuggestionWidgetPreview({ widget, report, timeRange, t, theme }) {
   const span = Math.max(3, Math.min(12, Number(widget.w) || 6))
   if (!report) {
     return h('div', {
@@ -45,7 +46,7 @@ function SuggestionWidgetPreview({ widget, report, t, theme }) {
     h('span', { className: 'tsBadge' }, chartTypeLabel(t, chartType)),
   ),
   h('div', { className: 'tsDashSuggestWidgetBody' },
-    h(WidgetData, { report, refreshNonce: 0, refreshIntervalMs: 0, t, theme })),
+    h(WidgetData, { report, refreshNonce: 0, refreshIntervalMs: 0, timeRange, t, theme })),
   )
 }
 
@@ -53,6 +54,7 @@ function DashboardSuggestionCard({ suggestion, reportById, t, busy, onAccept, on
   const widgets = sortWidgetsByPosition(Array.isArray(suggestion.widgets) ? suggestion.widgets : [])
   const theme = suggestion.theme || 'classic'
   const refreshSeconds = normalizeDashboardRefreshInterval(suggestion.refreshIntervalSec)
+  const timeRange = normalizeDashboardTimeRange(suggestion.timeRange)
   const description = suggestion.description || ''
   return h('article', { className: 'tsCard tsReportCard tsSuggestionCard tsDashSuggestionCard', 'data-chart-type': theme },
     h('div', { className: 'tsReportHead' },
@@ -86,6 +88,10 @@ function DashboardSuggestionCard({ suggestion, reportById, t, busy, onAccept, on
       h('span', { className: 'tsReportDb' }, refreshSeconds > 0
         ? T(t, 'dash.suggestions.refreshInterval', { interval: dashboardRefreshLabel(t, refreshSeconds) })
         : T(t, 'dash.suggestions.noRefresh')),
+      h('span', { className: 'tsDot', 'aria-hidden': true }, '·'),
+      h('span', { className: 'tsReportDb' }, T(t, 'dash.suggestions.timeRange', {
+        range: dashboardTimeRangeLabel(t, timeRange),
+      })),
       h('span', { className: 'tsBadge tsSuggestionTag' }, T(t, 'dash.suggestions.pendingTag')),
     ),
     h('div', { className: 'tsDashSuggestPreview', 'aria-label': T(t, 'dash.suggestions.previewAria') },
@@ -93,6 +99,7 @@ function DashboardSuggestionCard({ suggestion, reportById, t, busy, onAccept, on
         key: widget.id || widget.reportId,
         widget,
         report: reportById.get(widget.reportId),
+        timeRange,
         t,
         theme,
       }))),

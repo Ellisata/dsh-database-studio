@@ -5,6 +5,7 @@ import {
   DASHBOARD_ADVISOR_MAX_REPORTS,
   DASHBOARD_ADVISOR_SKILL_NAME,
 } from '../../shared/dashboard-advisor.js'
+import { normalizeDashboardTimeRange } from '../../shared/time-range.js'
 
 export function cloneDashboard(dashboard) {
   return JSON.parse(JSON.stringify(dashboard))
@@ -14,6 +15,10 @@ export function dashboardRefreshLabel(t, seconds) {
   if (seconds >= 3600) return T(t, 'dash.refreshEveryHours', { hours: seconds / 3600 })
   if (seconds >= 60) return T(t, 'dash.refreshEveryMinutes', { minutes: seconds / 60 })
   return T(t, 'dash.refreshEverySeconds', { seconds })
+}
+
+export function dashboardTimeRangeLabel(t, range) {
+  return T(t, `dash.timeRange.${normalizeDashboardTimeRange(range)}`)
 }
 
 /**
