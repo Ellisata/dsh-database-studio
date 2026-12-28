@@ -21,7 +21,6 @@ import {
   newReportDraft,
   reportDraftFrom,
   reportSavePayload,
-  reportUsageFor,
   toggleYFieldSelection,
 } from './report-logic.js'
 import { REPORT_ADVISOR_MAX_TABLES } from '../../shared/report-advisor.js'
@@ -30,6 +29,7 @@ import { ReportSuggestionsSection } from './report-suggestions.js'
 import { CHART_TYPES as REPORT_CHART_TYPES } from '../../shared/chart-types.js'
 
 const EMPTY_ADVISOR_TABLES = { loading: false, error: '', tables: [], tableCount: 0, truncated: false }
+const NO_USAGE = Object.freeze({ dashboards: 0, widgets: 0 })
 
 export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, focusSuggestionsTick }) {
   const connections = data.connections
@@ -73,6 +73,25 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, f
     chartType: filterChartType,
     connectionById,
   }), sortMode), [reports, search, filterConnectionId, filterChartType, connectionById, sortMode])
+  const reportUsageById = useMemo(() => {
+    const usage = new Map()
+    for (const dashboard of dashboards) {
+      const widgets = Array.isArray(dashboard.widgets) ? dashboard.widgets : []
+      const perReport = new Map()
+      for (const widget of widgets) {
+        const id = widget && widget.reportId
+        if (typeof id !== 'string') continue
+        perReport.set(id, (perReport.get(id) || 0) + 1)
+      }
+      for (const [id, count] of perReport) {
+        const current = usage.get(id) || { dashboards: 0, widgets: 0 }
+        current.dashboards += 1
+        current.widgets += count
+        usage.set(id, current)
+      }
+    }
+    return usage
+  }, [dashboards])
   const filtersActive = Boolean(search.trim() || filterConnectionId || filterChartType)
   const clearFilters = () => {
     setSearch('')
@@ -934,7 +953,7 @@ export function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, f
           })
           : h('div', { className: 'tsCardGrid tsReportGrid' }, visibleReports.map((report) => {
           const connection = connectionById.get(report.connectionId)
-          const usage = reportUsageFor(dashboards, report.id)
+          const usage = reportUsageById.get(report.id) || NO_USAGE
           const chartType = report.chartType || 'line'
           const hasDescription = Boolean(report.description)
           return h('article', {

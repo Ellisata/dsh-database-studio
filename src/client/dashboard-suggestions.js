@@ -9,7 +9,7 @@
 import { h, useState, useEffect, useRef } from './runtime.js'
 import { T, cx } from './utils.js'
 import { requestFrame } from './host-adapter.js'
-import { Icon } from './ui.js'
+import { Icon, Spinner, useInView } from './ui.js'
 import { WidgetData } from './dashboard-widget.js'
 import { dashboardRefreshLabel, dashboardTimeRangeLabel } from './dashboard-logic.js'
 import { chartTypeLabel } from './report-logic.js'
@@ -56,7 +56,9 @@ function DashboardSuggestionCard({ suggestion, reportById, t, busy, onAccept, on
   const refreshSeconds = normalizeDashboardRefreshInterval(suggestion.refreshIntervalSec)
   const timeRange = normalizeDashboardTimeRange(suggestion.timeRange)
   const description = suggestion.description || ''
-  return h('article', { className: 'tsCard tsReportCard tsSuggestionCard tsDashSuggestionCard', 'data-chart-type': theme },
+  const cardRef = useRef(null)
+  const visible = useInView(cardRef)
+  return h('article', { ref: cardRef, className: 'tsCard tsReportCard tsSuggestionCard tsDashSuggestionCard', 'data-chart-type': theme },
     h('div', { className: 'tsReportHead' },
       h('div', { className: 'tsReportLead' },
         h('div', { className: 'tsReportGlyph', 'aria-hidden': true }, h(Icon, { name: 'dashboard', size: 18 })),
@@ -95,14 +97,17 @@ function DashboardSuggestionCard({ suggestion, reportById, t, busy, onAccept, on
       h('span', { className: 'tsBadge tsSuggestionTag' }, T(t, 'dash.suggestions.pendingTag')),
     ),
     h('div', { className: 'tsDashSuggestPreview', 'aria-label': T(t, 'dash.suggestions.previewAria') },
-      widgets.map((widget) => h(SuggestionWidgetPreview, {
-        key: widget.id || widget.reportId,
-        widget,
-        report: reportById.get(widget.reportId),
-        timeRange,
-        t,
-        theme,
-      }))),
+      visible
+        ? widgets.map((widget) => h(SuggestionWidgetPreview, {
+          key: widget.id || widget.reportId,
+          widget,
+          report: reportById.get(widget.reportId),
+          timeRange,
+          t,
+          theme,
+        }))
+        : h('div', { className: 'tsDashSuggestWidgetPlaceholder ts-dataEmpty', role: 'status' },
+          h(Spinner), h('span', null, T(t, 'chart.loading')))),
   )
 }
 

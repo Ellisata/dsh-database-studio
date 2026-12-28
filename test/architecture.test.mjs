@@ -304,6 +304,51 @@ test('a mutation upserts only changed entity rows instead of rewriting unrelated
   }
 })
 
+test('mutating a small entity shares the frozen dictionary without rewriting it', async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'database-studio-store-shared-dictionary-'))
+  try {
+    const file = path.join(dir, 'store.sqlite')
+    const store = new StudioStore({ file })
+    await store.mutate((draft) => {
+      draft.reports.push({ id: 'report-a', name: 'A' })
+      draft.dictionaries.push({
+        connectionId: 'conn-1',
+        models: [{ code: 'M1', name: 'Model 1' }],
+        properties: Array.from({ length: 1000 }, (_, index) => ({
+          modelCode: 'M1', propertyCode: `P${index}`, name: `Prop ${index}`,
+        })),
+      })
+    })
+    const before = await store.view((state) => state.dictionaries[0])
+    const db = new DatabaseSync(file)
+    try {
+      db.exec(`
+        CREATE TABLE write_log (entity TEXT NOT NULL);
+        CREATE TRIGGER log_dictionary_update AFTER UPDATE ON dictionaries
+        BEGIN INSERT INTO write_log VALUES ('dictionary'); END;
+      `)
+    } finally {
+      db.close()
+    }
+
+    await store.mutate((draft) => {
+      draft.reports[0].name = 'A2'
+    })
+    const after = await store.view((state) => state.dictionaries[0])
+    assert.equal(after, before, 'unchanged dictionary keeps its frozen reference')
+    assert.throws(() => { after.models.push({ code: 'X', name: 'X' }) }, TypeError)
+    const verify = new DatabaseSync(file)
+    try {
+      const log = verify.prepare('SELECT entity FROM write_log').all()
+      assert.deepEqual(log, [])
+    } finally {
+      verify.close()
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
 test('a failed multi-row SQLite write rolls back all rows and leaves in-memory state unchanged', async () => {
   const dir = await mkdtemp(path.join(tmpdir(), 'database-studio-store-rollback-'))
   try {

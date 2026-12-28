@@ -18,6 +18,7 @@ export default [
         requestAnimationFrame: 'readonly',
         cancelAnimationFrame: 'readonly',
         ResizeObserver: 'readonly',
+        IntersectionObserver: 'readonly',
         getComputedStyle: 'readonly',
         Intl: 'readonly',
       },

@@ -44,6 +44,35 @@ export const ICON_PATHS = {
   upload: ['M8 13.5v-8', 'M5 8.5l3-3 3 3', 'M3 2.5h10'],
 }
 
+/**
+ * Whether the element behind `ref` has approached the viewport. Falls back to
+ * true when IntersectionObserver is unavailable (tests, old webviews) so
+ * callers keep eager behavior outside real browsers.
+ */
+export function useInView(ref, rootMargin = '200px') {
+  const [inView, setInView] = useState(() => typeof IntersectionObserver !== 'function')
+  useEffect(() => {
+    if (inView) return undefined
+    const element = ref.current
+    if (!element || typeof IntersectionObserver !== 'function') {
+      setInView(true)
+      return undefined
+    }
+    let observer
+    try {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setInView(true)
+      }, { rootMargin })
+      observer.observe(element)
+    } catch {
+      setInView(true)
+      return undefined
+    }
+    return () => observer.disconnect()
+  }, [inView, ref, rootMargin])
+  return inView
+}
+
 export function Icon({ name, size = 16, className }) {
   const paths = ICON_PATHS[name] || []
   return h('svg', {

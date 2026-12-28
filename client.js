@@ -806,6 +806,7 @@
     "tm.dict.savingManual": "\u4FDD\u5B58\u4E2D\u2026",
     "tm.dict.manualSaved": "\u5DF2\u4FDD\u5B58\u300C{connection}\u300D\u7684\u624B\u52A8\u6761\u76EE\u3002",
     "tm.dict.manualDeleted": "\u5DF2\u5220\u9664\u300C{connection}\u300D\u7684\u624B\u52A8\u6761\u76EE\u3002",
+    "tm.dict.showMoreModels": "\u663E\u793A\u66F4\u591A\u6A21\u578B\uFF08\u8FD8\u6709 {count} \u4E2A\uFF09",
     "tm.dict.manualDeleteConfirm": "\u5220\u9664\u300C{connection}\u300D\u7684\u624B\u52A8\u6761\u76EE\u300C{name}\u300D\uFF1F",
     "tm.dict.originManual": "\u624B\u52A8",
     "tm.dict.originOverride": "\u624B\u52A8\u8986\u76D6",
@@ -1484,6 +1485,7 @@
     "tm.dict.savingManual": "Saving\u2026",
     "tm.dict.manualSaved": "Saved the manual entry for \u201C{connection}\u201D.",
     "tm.dict.manualDeleted": "Deleted the manual entry for \u201C{connection}\u201D.",
+    "tm.dict.showMoreModels": "Show more models ({count} remaining)",
     "tm.dict.manualDeleteConfirm": "Delete the manual entry \u201C{name}\u201D for \u201C{connection}\u201D?",
     "tm.dict.originManual": "Manual",
     "tm.dict.originOverride": "Manual override",
@@ -2124,6 +2126,29 @@
     download: ["M8 2.5v8", "M5 7.5l3 3 3-3", "M3 13.5h10"],
     upload: ["M8 13.5v-8", "M5 8.5l3-3 3 3", "M3 2.5h10"]
   };
+  function useInView(ref, rootMargin = "200px") {
+    const [inView, setInView] = useState(() => typeof IntersectionObserver !== "function");
+    useEffect(() => {
+      if (inView) return void 0;
+      const element = ref.current;
+      if (!element || typeof IntersectionObserver !== "function") {
+        setInView(true);
+        return void 0;
+      }
+      let observer;
+      try {
+        observer = new IntersectionObserver((entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) setInView(true);
+        }, { rootMargin });
+        observer.observe(element);
+      } catch {
+        setInView(true);
+        return void 0;
+      }
+      return () => observer.disconnect();
+    }, [inView, ref, rootMargin]);
+    return inView;
+  }
   function Icon({ name, size = 16, className }) {
     const paths = ICON_PATHS[name] || [];
     return h("svg", {
@@ -3147,8 +3172,185 @@
   }
 
   // src/client/thing-models.js
+  var MANUAL_MODEL_PAGE = 40;
   function manualPropertyKey(entry) {
     return JSON.stringify([String(entry?.modelCode ?? ""), String(entry?.propertyCode ?? "")]);
+  }
+  var mergedCache = /* @__PURE__ */ new WeakMap();
+  var previewCache = /* @__PURE__ */ new WeakMap();
+  function cachedMerged(dictionary) {
+    if (!dictionary || typeof dictionary !== "object") return mergeDictionaryEntries(dictionary);
+    let merged = mergedCache.get(dictionary);
+    if (!merged) {
+      merged = mergeDictionaryEntries(dictionary);
+      mergedCache.set(dictionary, merged);
+    }
+    return merged;
+  }
+  function cachedPreview(dictionary) {
+    if (!dictionary || typeof dictionary !== "object") return { rows: [], truncated: false };
+    let preview = previewCache.get(dictionary);
+    if (!preview) {
+      preview = dictionaryPreviewRows(dictionary, 240);
+      previewCache.set(dictionary, preview);
+    }
+    return preview;
+  }
+  function ManualEntryForm({ connection, editor, models, savingManual, onSubmit, onCancel, t }) {
+    const [draft, setDraft] = useState(() => editor.draft);
+    const updateDraft = (key, value) => setDraft((previous) => ({ ...previous, [key]: value }));
+    return h(
+      "form",
+      {
+        className: "tsModelManualForm",
+        onSubmit: (event) => onSubmit(event, draft),
+        noValidate: true
+      },
+      h(
+        "h6",
+        { className: "tsModelManualFormTitle" },
+        T(t, editor.kind === "model" ? editor.original ? "tm.dict.manualEditModelTitle" : "tm.dict.manualAddModelTitle" : editor.original ? "tm.dict.manualEditPropertyTitle" : "tm.dict.manualAddPropertyTitle")
+      ),
+      editor.kind === "model" ? h(
+        "div",
+        { className: "tsModelColumnGrid" },
+        h(Field, {
+          label: T(t, "tm.dict.manualModelCode") + " *",
+          htmlFor: `ts-tm-manual-model-code-${connection.id}`
+        }, h("input", {
+          id: `ts-tm-manual-model-code-${connection.id}`,
+          className: "ts-input",
+          type: "text",
+          value: draft.code,
+          maxLength: 256,
+          spellCheck: false,
+          autoComplete: "off",
+          onChange: (event) => updateDraft("code", event.target.value)
+        })),
+        h(Field, {
+          label: T(t, "tm.dict.manualModelName") + " *",
+          htmlFor: `ts-tm-manual-model-name-${connection.id}`
+        }, h("input", {
+          id: `ts-tm-manual-model-name-${connection.id}`,
+          className: "ts-input",
+          type: "text",
+          value: draft.name,
+          maxLength: 500,
+          spellCheck: false,
+          autoComplete: "off",
+          onChange: (event) => updateDraft("name", event.target.value)
+        }))
+      ) : h(
+        "div",
+        { className: "tsModelMapGrid" },
+        h(Field, {
+          label: T(t, "tm.dict.manualPropertyModel") + " *",
+          htmlFor: `ts-tm-manual-prop-model-${connection.id}`
+        }, h("select", {
+          id: `ts-tm-manual-prop-model-${connection.id}`,
+          className: "ts-input ts-select",
+          value: draft.modelCode,
+          onChange: (event) => updateDraft("modelCode", event.target.value)
+        }, models.map((model) => h(
+          "option",
+          { key: model.code, value: model.code },
+          `${model.name} (${model.code})`
+        )))),
+        h(Field, {
+          label: T(t, "tm.dict.manualPropertyCode") + " *",
+          htmlFor: `ts-tm-manual-prop-code-${connection.id}`
+        }, h("input", {
+          id: `ts-tm-manual-prop-code-${connection.id}`,
+          className: "ts-input",
+          type: "text",
+          value: draft.propertyCode,
+          maxLength: 256,
+          spellCheck: false,
+          autoComplete: "off",
+          onChange: (event) => updateDraft("propertyCode", event.target.value)
+        })),
+        h(Field, {
+          label: T(t, "tm.dict.manualPropertyName") + " *",
+          htmlFor: `ts-tm-manual-prop-name-${connection.id}`
+        }, h("input", {
+          id: `ts-tm-manual-prop-name-${connection.id}`,
+          className: "ts-input",
+          type: "text",
+          value: draft.name,
+          maxLength: 500,
+          onChange: (event) => updateDraft("name", event.target.value)
+        })),
+        h(Field, {
+          label: T(t, "tm.dict.manualUnit"),
+          htmlFor: `ts-tm-manual-prop-unit-${connection.id}`
+        }, h("input", {
+          id: `ts-tm-manual-prop-unit-${connection.id}`,
+          className: "ts-input",
+          type: "text",
+          value: draft.unit,
+          maxLength: 100,
+          spellCheck: false,
+          autoComplete: "off",
+          onChange: (event) => updateDraft("unit", event.target.value)
+        })),
+        h(Field, {
+          label: T(t, "tm.dict.manualDataType"),
+          htmlFor: `ts-tm-manual-prop-datatype-${connection.id}`
+        }, h("input", {
+          id: `ts-tm-manual-prop-datatype-${connection.id}`,
+          className: "ts-input",
+          type: "text",
+          value: draft.dataType,
+          maxLength: 100,
+          spellCheck: false,
+          autoComplete: "off",
+          onChange: (event) => updateDraft("dataType", event.target.value)
+        })),
+        h(Field, {
+          label: T(t, "tm.dict.manualAccessMode"),
+          htmlFor: `ts-tm-manual-prop-access-${connection.id}`
+        }, h("input", {
+          id: `ts-tm-manual-prop-access-${connection.id}`,
+          className: "ts-input",
+          type: "text",
+          value: draft.accessMode,
+          maxLength: 100,
+          spellCheck: false,
+          autoComplete: "off",
+          onChange: (event) => updateDraft("accessMode", event.target.value)
+        })),
+        h(Field, {
+          label: T(t, "tm.dict.manualDescription"),
+          htmlFor: `ts-tm-manual-prop-desc-${connection.id}`
+        }, h("input", {
+          id: `ts-tm-manual-prop-desc-${connection.id}`,
+          className: "ts-input",
+          type: "text",
+          value: draft.description,
+          maxLength: 1e3,
+          onChange: (event) => updateDraft("description", event.target.value)
+        }))
+      ),
+      h(
+        "div",
+        { className: "tsModelManualFormActions" },
+        h(
+          "button",
+          {
+            type: "submit",
+            className: "ts-btn ts-btnPrimary ts-btnSmall",
+            disabled: savingManual
+          },
+          savingManual ? h(Spinner) : h(Icon, { name: "check", size: 14 }),
+          T(t, savingManual ? "tm.dict.savingManual" : "save")
+        ),
+        h("button", {
+          type: "button",
+          className: "ts-btn ts-btnSmall",
+          onClick: onCancel
+        }, T(t, "cancel"))
+      )
+    );
   }
   function ThingModelsView({ data, onRefresh, t, setLeaveGuard }) {
     const sources = Array.isArray(data.thingSources) ? data.thingSources : [];
@@ -3174,6 +3376,7 @@
     const [manualEditor, setManualEditor] = useState(null);
     const [savingManual, setSavingManual] = useState(false);
     const [deletingManual, setDeletingManual] = useState(null);
+    const [manualModelLimits, setManualModelLimits] = useState({});
     const [expandedDicts, setExpandedDicts] = useState({});
     const dirty = mode === "form" && JSON.stringify(draft) !== baselineRef.current;
     useLeaveGuard(setLeaveGuard, dirty, T(t, "tm.unsavedConfirm"));
@@ -3431,23 +3634,20 @@
         draft: manualPropertyDraft(entry, modelCode || "")
       });
     };
-    const updateManualDraft = (key, value) => {
-      setManualEditor((previous) => previous ? { ...previous, draft: { ...previous.draft, [key]: value } } : previous);
-    };
     const closeManualEditor = () => setManualEditor(null);
-    const saveManualEntry = async (event, connection) => {
+    const saveManualEntry = async (event, connection, editor, draft2) => {
       if (event && event.preventDefault) event.preventDefault();
-      if (!manualEditor) return;
+      if (!editor) return;
       setSavingManual(true);
       setError("");
       setFlash("");
       try {
-        const kind = manualEditor.kind;
+        const kind = editor.kind;
         await callApi(RPC_ACTIONS.DICTIONARIES_MANUAL_SAVE, {
           connectionId: connection.id,
           kind,
-          entry: kind === "model" ? manualModelPayload(manualEditor.draft) : manualPropertyPayload(manualEditor.draft),
-          ...manualEditor.original ? { original: manualEditor.original } : {}
+          entry: kind === "model" ? manualModelPayload(draft2) : manualPropertyPayload(draft2),
+          ...editor.original ? { original: editor.original } : {}
         });
         setManualEditor(null);
         setFlash(T(t, "tm.dict.manualSaved", { connection: connection.name }));
@@ -4227,7 +4427,7 @@
         ) : null,
         connections.length > 0 ? h("div", { className: "tsModelDictGrid" }, connections.map((connection) => {
           const dictionary = dictionaries.find((item) => item.connectionId === connection.id);
-          const merged = mergeDictionaryEntries(dictionary);
+          const merged = cachedMerged(dictionary);
           const manual = dictionary && dictionary.manual && typeof dictionary.manual === "object" ? dictionary.manual : {};
           const manualProperties = Array.isArray(manual.properties) ? manual.properties : [];
           const syncedPropertyKeys = new Set((dictionary?.properties || []).map((property) => manualPropertyKey(property)));
@@ -4235,14 +4435,18 @@
           const expanded = Boolean(expandedDicts[connection.id]);
           const sourceExists = dictionary && dictionary.sourceId && sources.some((source) => source.id === dictionary.sourceId);
           const choice = syncChoices[connection.id] || (dictionary && sources.some((source) => source.id === dictionary.sourceId) ? dictionary.sourceId : "") || (sources[0] ? sources[0].id : "");
-          const preview = expanded && dictionary ? dictionaryPreviewRows(dictionary, 240) : null;
+          const preview = expanded && dictionary ? cachedPreview(dictionary) : null;
           const columnChoice = columnChoiceFor(connection, dictionary);
           const manualPropertiesByModel = /* @__PURE__ */ new Map();
           for (const property of manualProperties) {
             if (!manualPropertiesByModel.has(property.modelCode)) manualPropertiesByModel.set(property.modelCode, []);
             manualPropertiesByModel.get(property.modelCode).push(property);
           }
-          const orphanManualProperties = manualProperties.filter((property) => !merged.models.some((model) => model.code === property.modelCode));
+          const mergedModelCodes = new Set(merged.models.map((model) => model.code));
+          const orphanManualProperties = manualProperties.filter((property) => !mergedModelCodes.has(property.modelCode));
+          const manualModelLimit = manualModelLimits[connection.id] || MANUAL_MODEL_PAGE;
+          const manualModels = merged.models.length > manualModelLimit ? merged.models.filter((model, index) => index < manualModelLimit || model.origin === "manual" || manualPropertiesByModel.has(model.code)) : merged.models;
+          const hiddenModelCount = merged.models.length - manualModels.length;
           return h(
             "article",
             { key: connection.id, className: "tsCard tsModelDictCard" },
@@ -4386,162 +4590,20 @@
                   }, h(Icon, { name: "plus", size: 13 }), T(t, "tm.dict.addManualModel"))
                 )
               ),
-              manualEditorHere ? h(
-                "form",
-                {
-                  className: "tsModelManualForm",
-                  onSubmit: (event) => saveManualEntry(event, connection),
-                  noValidate: true
-                },
-                h(
-                  "h6",
-                  { className: "tsModelManualFormTitle" },
-                  T(t, manualEditorHere.kind === "model" ? manualEditorHere.original ? "tm.dict.manualEditModelTitle" : "tm.dict.manualAddModelTitle" : manualEditorHere.original ? "tm.dict.manualEditPropertyTitle" : "tm.dict.manualAddPropertyTitle")
-                ),
-                manualEditorHere.kind === "model" ? h(
-                  "div",
-                  { className: "tsModelColumnGrid" },
-                  h(Field, {
-                    label: T(t, "tm.dict.manualModelCode") + " *",
-                    htmlFor: `ts-tm-manual-model-code-${connection.id}`
-                  }, h("input", {
-                    id: `ts-tm-manual-model-code-${connection.id}`,
-                    className: "ts-input",
-                    type: "text",
-                    value: manualEditorHere.draft.code,
-                    maxLength: 256,
-                    spellCheck: false,
-                    autoComplete: "off",
-                    onChange: (event) => updateManualDraft("code", event.target.value)
-                  })),
-                  h(Field, {
-                    label: T(t, "tm.dict.manualModelName") + " *",
-                    htmlFor: `ts-tm-manual-model-name-${connection.id}`
-                  }, h("input", {
-                    id: `ts-tm-manual-model-name-${connection.id}`,
-                    className: "ts-input",
-                    type: "text",
-                    value: manualEditorHere.draft.name,
-                    maxLength: 500,
-                    spellCheck: false,
-                    autoComplete: "off",
-                    onChange: (event) => updateManualDraft("name", event.target.value)
-                  }))
-                ) : h(
-                  "div",
-                  { className: "tsModelMapGrid" },
-                  h(Field, {
-                    label: T(t, "tm.dict.manualPropertyModel") + " *",
-                    htmlFor: `ts-tm-manual-prop-model-${connection.id}`
-                  }, h("select", {
-                    id: `ts-tm-manual-prop-model-${connection.id}`,
-                    className: "ts-input ts-select",
-                    value: manualEditorHere.draft.modelCode,
-                    onChange: (event) => updateManualDraft("modelCode", event.target.value)
-                  }, merged.models.map((model) => h(
-                    "option",
-                    { key: model.code, value: model.code },
-                    `${model.name} (${model.code})`
-                  )))),
-                  h(Field, {
-                    label: T(t, "tm.dict.manualPropertyCode") + " *",
-                    htmlFor: `ts-tm-manual-prop-code-${connection.id}`
-                  }, h("input", {
-                    id: `ts-tm-manual-prop-code-${connection.id}`,
-                    className: "ts-input",
-                    type: "text",
-                    value: manualEditorHere.draft.propertyCode,
-                    maxLength: 256,
-                    spellCheck: false,
-                    autoComplete: "off",
-                    onChange: (event) => updateManualDraft("propertyCode", event.target.value)
-                  })),
-                  h(Field, {
-                    label: T(t, "tm.dict.manualPropertyName") + " *",
-                    htmlFor: `ts-tm-manual-prop-name-${connection.id}`
-                  }, h("input", {
-                    id: `ts-tm-manual-prop-name-${connection.id}`,
-                    className: "ts-input",
-                    type: "text",
-                    value: manualEditorHere.draft.name,
-                    maxLength: 500,
-                    onChange: (event) => updateManualDraft("name", event.target.value)
-                  })),
-                  h(Field, {
-                    label: T(t, "tm.dict.manualUnit"),
-                    htmlFor: `ts-tm-manual-prop-unit-${connection.id}`
-                  }, h("input", {
-                    id: `ts-tm-manual-prop-unit-${connection.id}`,
-                    className: "ts-input",
-                    type: "text",
-                    value: manualEditorHere.draft.unit,
-                    maxLength: 100,
-                    spellCheck: false,
-                    autoComplete: "off",
-                    onChange: (event) => updateManualDraft("unit", event.target.value)
-                  })),
-                  h(Field, {
-                    label: T(t, "tm.dict.manualDataType"),
-                    htmlFor: `ts-tm-manual-prop-datatype-${connection.id}`
-                  }, h("input", {
-                    id: `ts-tm-manual-prop-datatype-${connection.id}`,
-                    className: "ts-input",
-                    type: "text",
-                    value: manualEditorHere.draft.dataType,
-                    maxLength: 100,
-                    spellCheck: false,
-                    autoComplete: "off",
-                    onChange: (event) => updateManualDraft("dataType", event.target.value)
-                  })),
-                  h(Field, {
-                    label: T(t, "tm.dict.manualAccessMode"),
-                    htmlFor: `ts-tm-manual-prop-access-${connection.id}`
-                  }, h("input", {
-                    id: `ts-tm-manual-prop-access-${connection.id}`,
-                    className: "ts-input",
-                    type: "text",
-                    value: manualEditorHere.draft.accessMode,
-                    maxLength: 100,
-                    spellCheck: false,
-                    autoComplete: "off",
-                    onChange: (event) => updateManualDraft("accessMode", event.target.value)
-                  })),
-                  h(Field, {
-                    label: T(t, "tm.dict.manualDescription"),
-                    htmlFor: `ts-tm-manual-prop-desc-${connection.id}`
-                  }, h("input", {
-                    id: `ts-tm-manual-prop-desc-${connection.id}`,
-                    className: "ts-input",
-                    type: "text",
-                    value: manualEditorHere.draft.description,
-                    maxLength: 1e3,
-                    onChange: (event) => updateManualDraft("description", event.target.value)
-                  }))
-                ),
-                h(
-                  "div",
-                  { className: "tsModelManualFormActions" },
-                  h(
-                    "button",
-                    {
-                      type: "submit",
-                      className: "ts-btn ts-btnPrimary ts-btnSmall",
-                      disabled: savingManual
-                    },
-                    savingManual ? h(Spinner) : h(Icon, { name: "check", size: 14 }),
-                    T(t, savingManual ? "tm.dict.savingManual" : "save")
-                  ),
-                  h("button", {
-                    type: "button",
-                    className: "ts-btn ts-btnSmall",
-                    onClick: closeManualEditor
-                  }, T(t, "cancel"))
-                )
-              ) : null,
+              manualEditorHere ? h(ManualEntryForm, {
+                key: `${connection.id}:${manualEditorHere.kind}:${manualEditorHere.original ? JSON.stringify(manualEditorHere.original) : "new"}`,
+                connection,
+                editor: manualEditorHere,
+                models: merged.models,
+                savingManual,
+                onSubmit: (event, draft2) => saveManualEntry(event, connection, manualEditorHere, draft2),
+                onCancel: closeManualEditor,
+                t
+              }) : null,
               merged.models.length === 0 && manualProperties.length === 0 ? h("p", { className: "ts-help" }, T(t, "tm.dict.manualEmpty")) : h(
                 "div",
                 { className: "tsModelManualList" },
-                merged.models.map((model) => {
+                manualModels.map((model) => {
                   const modelProperties = manualPropertiesByModel.get(model.code) || [];
                   return h(
                     "div",
@@ -4667,6 +4729,14 @@
                 ))
               )
             ),
+            hiddenModelCount > 0 ? h("button", {
+              type: "button",
+              className: "ts-btn ts-btnSmall",
+              onClick: () => setManualModelLimits((previous) => ({
+                ...previous,
+                [connection.id]: (previous[connection.id] || MANUAL_MODEL_PAGE) + MANUAL_MODEL_PAGE
+              }))
+            }, T(t, "tm.dict.showMoreModels", { count: hiddenModelCount })) : null,
             preview && preview.rows.length > 0 ? h(
               "div",
               null,
@@ -6935,25 +7005,49 @@ ${formatValue(value)}`;
     t: context.t,
     cockpit: context.cockpit
   } };
+  var EMPTY_FIELDS = Object.freeze([]);
   function DataView(props) {
-    const result = applyDictionaryLabels(props.result);
-    const columns = result && Array.isArray(result.columns) ? result.columns : [];
-    const rows = result && Array.isArray(result.rows) ? result.rows : [];
-    const rawRows = result && Array.isArray(result.rawRows) ? result.rawRows : rows;
-    if (rows.length === 0) {
-      return h("div", { className: "ts-dataEmpty" }, h(Icon, { name: "chart", size: 22 }), h("span", null, T(props.t, "chart.empty")));
-    }
-    const context = {
-      ...props,
-      columns,
-      rows,
-      rawRows,
-      resolved: resolveFields(columns, rows, props.xField, props.yFields)
-    };
-    const resolver = CHART_VIEW_RESOLVERS[props.chartType] || STANDARD_CHART_VIEW;
-    const view = resolver(context);
-    if (view.fallback) return chartFallback(context, view.fallback);
-    return h(view.component, view.props);
+    const yFieldKey = Array.isArray(props.yFields) ? props.yFields.join("\0") : "";
+    const rendered = useMemo(() => {
+      const result = applyDictionaryLabels(props.result);
+      const columns = result && Array.isArray(result.columns) ? result.columns : [];
+      const rows = result && Array.isArray(result.rows) ? result.rows : [];
+      const rawRows = result && Array.isArray(result.rawRows) ? result.rawRows : rows;
+      if (rows.length === 0) {
+        return h("div", { className: "ts-dataEmpty" }, h(Icon, { name: "chart", size: 22 }), h("span", null, T(props.t, "chart.empty")));
+      }
+      const yFields = Array.isArray(props.yFields) ? props.yFields : EMPTY_FIELDS;
+      const context = {
+        ...props,
+        yFields,
+        columns,
+        rows,
+        rawRows,
+        resolved: resolveFields(columns, rows, props.xField, yFields)
+      };
+      const resolver = CHART_VIEW_RESOLVERS[props.chartType] || STANDARD_CHART_VIEW;
+      const view = resolver(context);
+      if (view.fallback) return chartFallback(context, view.fallback);
+      return h(view.component, view.props);
+    }, [
+      props.result,
+      props.chartType,
+      props.xField,
+      yFieldKey,
+      props.gaugeMin,
+      props.gaugeMax,
+      props.gaugeWarn,
+      props.gaugeDanger,
+      props.unit,
+      props.seriesField,
+      props.severityField,
+      props.messageField,
+      props.stateField,
+      props.histogramBins,
+      props.cockpit,
+      props.t
+    ]);
+    return rendered;
   }
 
   // shared/report-advisor.js
@@ -7086,18 +7180,6 @@ ${formatValue(value)}`;
     if (next.includes(name)) next = next.filter((field) => field !== name);
     else next = [...next, name];
     return next.length === 0 ? null : next;
-  }
-  function reportUsageFor(dashboards, id) {
-    let dashboardCount = 0;
-    let widgetCount = 0;
-    for (const dashboard of dashboards) {
-      const matches = dashboard.widgets.filter((widget) => widget.reportId === id).length;
-      if (matches > 0) {
-        dashboardCount += 1;
-        widgetCount += matches;
-      }
-    }
-    return { dashboards: dashboardCount, widgets: widgetCount };
   }
 
   // src/client/report-glyph.js
@@ -7271,7 +7353,10 @@ ${formatValue(value)}`;
   // src/client/report-suggestions.js
   function SuggestionPreview({ suggestion, t }) {
     const [preview, setPreview] = useState({ loading: true, result: null, error: "" });
+    const rootRef = useRef(null);
+    const visible = useInView(rootRef);
     useEffect(() => {
+      if (!visible) return void 0;
       let cancelled = false;
       const controller = new AbortController();
       setPreview({ loading: true, result: null, error: "" });
@@ -7290,11 +7375,11 @@ ${formatValue(value)}`;
         cancelled = true;
         controller.abort();
       };
-    }, [suggestion.connectionId, suggestion.sql]);
-    if (preview.loading) {
+    }, [visible, suggestion.connectionId, suggestion.sql]);
+    if (!visible || preview.loading) {
       return h(
         "div",
-        { className: "tsSuggestionPreview ts-dataEmpty", role: "status" },
+        { ref: rootRef, className: "tsSuggestionPreview ts-dataEmpty", role: "status" },
         h(Spinner),
         h("span", null, T(t, "reports.suggestions.previewing"))
       );
@@ -7302,7 +7387,7 @@ ${formatValue(value)}`;
     if (preview.error) {
       return h(
         "div",
-        { className: "tsSuggestionPreview ts-dataEmpty" },
+        { ref: rootRef, className: "tsSuggestionPreview ts-dataEmpty" },
         h(
           "span",
           { className: "tsDangerText" },
@@ -7310,7 +7395,7 @@ ${formatValue(value)}`;
         )
       );
     }
-    return h("div", { className: "tsSuggestionPreview" }, h(DataView, {
+    return h("div", { ref: rootRef, className: "tsSuggestionPreview" }, h(DataView, {
       result: preview.result,
       chartType: suggestion.chartType || "line",
       xField: suggestion.xField || "",
@@ -7553,6 +7638,7 @@ ${formatValue(value)}`;
 
   // src/client/reports.js
   var EMPTY_ADVISOR_TABLES = { loading: false, error: "", tables: [], tableCount: 0, truncated: false };
+  var NO_USAGE = Object.freeze({ dashboards: 0, widgets: 0 });
   function ReportsView({ data, onRefresh, t, setLeaveGuard, setActiveTab, focusSuggestionsTick }) {
     const connections = data.connections;
     const reports = data.reports;
@@ -7595,6 +7681,25 @@ ${formatValue(value)}`;
       chartType: filterChartType,
       connectionById
     }), sortMode), [reports, search, filterConnectionId, filterChartType, connectionById, sortMode]);
+    const reportUsageById = useMemo(() => {
+      const usage = /* @__PURE__ */ new Map();
+      for (const dashboard of dashboards) {
+        const widgets = Array.isArray(dashboard.widgets) ? dashboard.widgets : [];
+        const perReport = /* @__PURE__ */ new Map();
+        for (const widget of widgets) {
+          const id = widget && widget.reportId;
+          if (typeof id !== "string") continue;
+          perReport.set(id, (perReport.get(id) || 0) + 1);
+        }
+        for (const [id, count] of perReport) {
+          const current = usage.get(id) || { dashboards: 0, widgets: 0 };
+          current.dashboards += 1;
+          current.widgets += count;
+          usage.set(id, current);
+        }
+      }
+      return usage;
+    }, [dashboards]);
     const filtersActive = Boolean(search.trim() || filterConnectionId || filterChartType);
     const clearFilters = () => {
       setSearch("");
@@ -8750,7 +8855,7 @@ ${formatValue(value)}`;
         )
       }) : h("div", { className: "tsCardGrid tsReportGrid" }, visibleReports.map((report) => {
         const connection = connectionById.get(report.connectionId);
-        const usage = reportUsageFor(dashboards, report.id);
+        const usage = reportUsageById.get(report.id) || NO_USAGE;
         const chartType = report.chartType || "line";
         const hasDescription = Boolean(report.description);
         return h(
@@ -9508,6 +9613,10 @@ ${formatValue(value)}`;
   }) {
     const resizeRef = useRef(null);
     const minHeight = report && report.chartType === "stat" ? 2 : 4;
+    const widgetBody = useMemo(
+      () => report ? h(WidgetData, { report, refreshNonce, refreshIntervalMs, timeRange, t, theme }) : null,
+      [report, refreshNonce, refreshIntervalMs, timeRange, t, theme]
+    );
     if (!report) {
       return h(
         "article",
@@ -9644,11 +9753,7 @@ ${formatValue(value)}`;
           onClick: () => onRemove(widget.id)
         }, h(Icon, { name: "trash", size: 15 })) : null
       ),
-      h(
-        "div",
-        { className: "tsWidgetBody" },
-        h(WidgetData, { report, refreshNonce, refreshIntervalMs, timeRange, t, theme })
-      ),
+      h("div", { className: "tsWidgetBody" }, widgetBody),
       editing ? h("button", {
         type: "button",
         className: "tsResizeHandle",
@@ -9711,9 +9816,11 @@ ${formatValue(value)}`;
     const refreshSeconds = normalizeDashboardRefreshInterval(suggestion.refreshIntervalSec);
     const timeRange = normalizeDashboardTimeRange(suggestion.timeRange);
     const description = suggestion.description || "";
+    const cardRef = useRef(null);
+    const visible = useInView(cardRef);
     return h(
       "article",
-      { className: "tsCard tsReportCard tsSuggestionCard tsDashSuggestionCard", "data-chart-type": theme },
+      { ref: cardRef, className: "tsCard tsReportCard tsSuggestionCard tsDashSuggestionCard", "data-chart-type": theme },
       h(
         "div",
         { className: "tsReportHead" },
@@ -9768,14 +9875,19 @@ ${formatValue(value)}`;
       h(
         "div",
         { className: "tsDashSuggestPreview", "aria-label": T(t, "dash.suggestions.previewAria") },
-        widgets.map((widget) => h(SuggestionWidgetPreview, {
+        visible ? widgets.map((widget) => h(SuggestionWidgetPreview, {
           key: widget.id || widget.reportId,
           widget,
           report: reportById.get(widget.reportId),
           timeRange,
           t,
           theme
-        }))
+        })) : h(
+          "div",
+          { className: "tsDashSuggestWidgetPlaceholder ts-dataEmpty", role: "status" },
+          h(Spinner),
+          h("span", null, T(t, "chart.loading"))
+        )
       )
     );
   }
@@ -10018,7 +10130,10 @@ ${formatValue(value)}`;
         return style;
       }, {})
     } : void 0;
-    const dirty = editing && draft !== null && JSON.stringify(draft) !== baselineRef.current;
+    const dirty = useMemo(
+      () => editing && draft !== null && JSON.stringify(draft) !== baselineRef.current,
+      [editing, draft]
+    );
     const renderedWidgets = sortWidgetsByPosition(
       editing ? draft ? draft.widgets : [] : current ? current.widgets : []
     );
@@ -10437,39 +10552,53 @@ ${formatValue(value)}`;
       setDropActive(false);
       setError("");
     };
-    const computeGridCell = (clientX, clientY) => {
+    const measureGrid = () => {
       const grid2 = canvasRef.current ? canvasRef.current.querySelector(".tsDashGrid") : null;
-      if (!grid2) return { x: 0, y: 0 };
+      if (!grid2) return null;
       const rect = grid2.getBoundingClientRect();
-      const columnStep = Math.max(1, (rect.width + DASH_GAP) / 12);
-      const rowStep = DASH_ROW_HEIGHT + DASH_GAP;
       const contentRows = renderedWidgets.reduce(
         (max, widget) => Math.max(max, (Number(widget.y) || 0) + (Number(widget.h) || 0)),
         0
       );
+      return { rect, contentRows };
+    };
+    const computeGridCell = (clientX, clientY, measured = null) => {
+      const geometry = measured || measureGrid();
+      if (!geometry) return { x: 0, y: 0 };
+      const { rect, contentRows } = geometry;
+      const columnStep = Math.max(1, (rect.width + DASH_GAP) / 12);
+      const rowStep = DASH_ROW_HEIGHT + DASH_GAP;
       const rawY = Math.max(0, Math.floor((clientY - rect.top) / rowStep));
       return {
         x: Math.max(0, Math.min(11, Math.floor((clientX - rect.left) / columnStep))),
         y: Math.min(rawY, contentRows)
       };
     };
-    const pointInGrid = (clientX, clientY) => {
-      const grid2 = canvasRef.current ? canvasRef.current.querySelector(".tsDashGrid") : null;
-      if (!grid2) return false;
-      const rect = grid2.getBoundingClientRect();
+    const pointInGrid = (clientX, clientY, measured = null) => {
+      const geometry = measured || measureGrid();
+      if (!geometry) return false;
+      const rect = geometry.rect;
       return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
     };
-    const computeWidgetDropTarget = (clientX, clientY, sourceId) => {
+    const snapshotWidgetRects = () => {
       const canvas2 = canvasRef.current;
-      if (!canvas2) return null;
-      const items = Array.from(canvas2.querySelectorAll("[data-widget-id]"));
-      for (const item of items) {
-        const id = item.getAttribute("data-widget-id");
-        if (!id || id === sourceId) continue;
-        const rect = item.getBoundingClientRect();
-        if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) return id;
+      if (!canvas2) return [];
+      return Array.from(canvas2.querySelectorAll("[data-widget-id]")).map((item) => ({
+        id: item.getAttribute("data-widget-id"),
+        rect: item.getBoundingClientRect()
+      }));
+    };
+    const widgetTargetFromRects = (rects, clientX, clientY, sourceId) => {
+      for (const item of rects) {
+        if (!item.id || item.id === sourceId) continue;
+        const rect = item.rect;
+        if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) return item.id;
       }
       return null;
+    };
+    const computeWidgetDropTarget = (clientX, clientY, sourceId, rects = null) => {
+      const snapshot = rects || snapshotWidgetRects();
+      return widgetTargetFromRects(snapshot, clientX, clientY, sourceId);
     };
     const onCanvasDragOver = (event) => {
       if (!editing || !dragInfo || dragInfo.kind !== "report") return;
@@ -10510,7 +10639,9 @@ ${formatValue(value)}`;
         pointerId: event.pointerId,
         startX: event.clientX,
         startY: event.clientY,
-        active: false
+        active: false,
+        rects: null,
+        grid: null
       };
       const canvas2 = canvasRef.current;
       if (canvas2 && canvas2.setPointerCapture) {
@@ -10527,6 +10658,8 @@ ${formatValue(value)}`;
       if (!pointer.active) {
         if (Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 5) return;
         pointer.active = true;
+        pointer.rects = snapshotWidgetRects();
+        pointer.grid = measureGrid();
         setDragInfo({ kind: "widget", id: pointer.id });
         setDropPreview(null);
         setDropTargetId(null);
@@ -10534,9 +10667,9 @@ ${formatValue(value)}`;
         setError("");
       }
       event.preventDefault();
-      const targetId = computeWidgetDropTarget(event.clientX, event.clientY, pointer.id);
+      const targetId = computeWidgetDropTarget(event.clientX, event.clientY, pointer.id, pointer.rects);
       if (targetId !== dropTargetId) setDropTargetId(targetId);
-      const nextPreview = !targetId && pointInGrid(event.clientX, event.clientY) ? widgetPlacementForCell(renderedWidgets, pointer.id, computeGridCell(event.clientX, event.clientY)) : null;
+      const nextPreview = !targetId && pointInGrid(event.clientX, event.clientY, pointer.grid) ? widgetPlacementForCell(renderedWidgets, pointer.id, computeGridCell(event.clientX, event.clientY, pointer.grid)) : null;
       if (!dropPreview !== !nextPreview || dropPreview && nextPreview && (dropPreview.x !== nextPreview.x || dropPreview.y !== nextPreview.y || dropPreview.w !== nextPreview.w || dropPreview.h !== nextPreview.h)) {
         setDropPreview(nextPreview);
       }
@@ -10550,10 +10683,10 @@ ${formatValue(value)}`;
       releaseWidgetPointerCapture(event.pointerId);
       if (!pointer.active) return;
       if (event.cancelable) event.preventDefault();
-      const targetId = cancelled ? null : computeWidgetDropTarget(event.clientX, event.clientY, pointer.id);
+      const targetId = cancelled ? null : computeWidgetDropTarget(event.clientX, event.clientY, pointer.id, pointer.rects);
       if (targetId) swapWidgets(pointer.id, targetId);
-      else if (!cancelled && pointInGrid(event.clientX, event.clientY)) {
-        moveWidgetToCell(pointer.id, computeGridCell(event.clientX, event.clientY));
+      else if (!cancelled && pointInGrid(event.clientX, event.clientY, pointer.grid)) {
+        moveWidgetToCell(pointer.id, computeGridCell(event.clientX, event.clientY, pointer.grid));
       }
       clearDrag();
     };
@@ -10588,8 +10721,8 @@ ${formatValue(value)}`;
       } }, T(t, "cancel")),
       newError ? h("div", { className: "tsNewDashError", role: "alert" }, newError) : null
     ) : null;
-    const advisorReportQuery = advisorReportSearch.trim().toLowerCase();
-    const visibleAdvisorReports = advisorReportQuery === "" ? reports : reports.filter((report) => report.name.toLowerCase().includes(advisorReportQuery) || String(report.description || "").toLowerCase().includes(advisorReportQuery));
+    const advisorReportQuery = advisorOpen ? advisorReportSearch.trim().toLowerCase() : "";
+    const visibleAdvisorReports = !advisorOpen || advisorReportQuery === "" ? reports : reports.filter((report) => report.name.toLowerCase().includes(advisorReportQuery) || String(report.description || "").toLowerCase().includes(advisorReportQuery));
     const advisorReportLimitReached = advisorReportIds.length >= DASHBOARD_ADVISOR_MAX_REPORTS;
     const advisorForm = advisorOpen ? h(
       "form",
@@ -12468,7 +12601,8 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
     return "connections";
   }
   function StudioPage(props) {
-    const t = typeof props.t === "function" ? props.t : (key) => en[key] || key;
+    const fallbackT = useCallback((key) => en[key] || key, []);
+    const t = typeof props.t === "function" ? props.t : fallbackT;
     const [activeTab, setActiveTab] = useState("dashboards");
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -12482,6 +12616,7 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
     const pendingIntentRef = useRef(null);
     const intentSeqRef = useRef(0);
     const aliveRef = useRef(true);
+    const focusRefreshAtRef = useRef(0);
     const setLeaveGuard = useCallback((guard) => {
       leaveGuardRef.current = guard;
     }, []);
@@ -12510,8 +12645,11 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
     useEffect(() => {
       loadInitial();
     }, []);
-    useEffect(() => () => {
-      aliveRef.current = false;
+    useEffect(() => {
+      aliveRef.current = true;
+      return () => {
+        aliveRef.current = false;
+      };
     }, []);
     const refresh = useCallback(async () => {
       const snapshot = await fetchState();
@@ -12522,6 +12660,9 @@ radial-gradient(30% 35% at 56% 78%, rgba(var(--ts-cockpit-glow-c-rgb), 0.11), tr
       if (typeof window === "undefined" || typeof window.addEventListener !== "function") return void 0;
       const refreshOnFocus = () => {
         if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+        const now = Date.now();
+        if (now - focusRefreshAtRef.current < 1e3) return;
+        focusRefreshAtRef.current = now;
         refresh().catch(() => {
         });
       };

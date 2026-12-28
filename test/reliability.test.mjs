@@ -399,6 +399,38 @@ test('row-limit pushdown rewrites only the top-level count and leaves other stat
   assert.equal(applyRowLimit('SELECT * FROM meters -- note', 4), 'SELECT * FROM meters LIMIT 5 -- note')
 })
 
+test('row-limit pushdown is not fooled by limit-named identifiers or parenthesized unions', () => {
+  assert.equal(
+    applyRowLimit('SELECT limit, v FROM meters WHERE ts >= NOW() - 1h', 4),
+    'SELECT limit, v FROM meters WHERE ts >= NOW() - 1h LIMIT 5',
+  )
+  assert.equal(applyRowLimit('SELECT v AS limit FROM meters', 4), 'SELECT v AS limit FROM meters LIMIT 5')
+  assert.equal(
+    applyRowLimit('(SELECT * FROM a) UNION ALL (SELECT * FROM b)', 4),
+    '(SELECT * FROM a) UNION ALL (SELECT * FROM b) LIMIT 5',
+  )
+  assert.equal(
+    applyRowLimit('((SELECT * FROM meters))', 4),
+    '((SELECT * FROM meters LIMIT 5))',
+  )
+})
+
+test('WITH read-only checks block SELECT INTO and allow write-named columns', () => {
+  const connection = { kind: 'tdengine', database: 'demo', superTable: 'meters' }
+  assert.throws(
+    () => validateReadOnlySql('WITH x AS (SELECT ts FROM meters) SELECT * INTO copied FROM x', connection),
+    /INTO/,
+  )
+  assert.throws(
+    () => validateReadOnlySql('WITH a AS (SELECT 1), b AS (INSERT INTO meters VALUES (1)) SELECT * FROM b', connection),
+    /WITH/,
+  )
+  assert.match(
+    validateReadOnlySql('WITH x AS (SELECT update FROM meters) SELECT * FROM x', connection),
+    /^WITH/,
+  )
+})
+
 const thingSourceDraft = {
   name: '设备模型',
   baseUrl: 'https://iot.example.test',

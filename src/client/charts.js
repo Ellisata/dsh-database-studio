@@ -1,5 +1,5 @@
 import { MAX_SERIES, SERIES_COLORS } from './constants.js'
-import { React, h, useRef } from './runtime.js'
+import { React, h, useRef, useMemo } from './runtime.js'
 import { T, cx } from './utils.js'
 import { applyDictionaryLabels, resolveFields, numericValue, resolveScatterFields, resolveHeatmapFields, resolveHistogramField, resolveAlarmFields, resolveStateFields, resolvePieFields, formatValue, formatAxisNumber, shortText, makeXContext, formatXValue, formatFullX, GAUGE_ARC_PATH, alarmTone, stateTone, formatDurationText, histogramStep, pieSlicePath } from './chart-model.js'
 import { useElementSize, Icon } from './ui.js'
@@ -1512,20 +1512,36 @@ export const STANDARD_CHART_VIEW = (context) => (
     } }
 )
 
+const EMPTY_FIELDS = Object.freeze([])
+
 export function DataView(props) {
-  const result = applyDictionaryLabels(props.result)
-  const columns = result && Array.isArray(result.columns) ? result.columns : []
-  const rows = result && Array.isArray(result.rows) ? result.rows : []
-  const rawRows = result && Array.isArray(result.rawRows) ? result.rawRows : rows
-  if (rows.length === 0) {
-    return h('div', { className: 'ts-dataEmpty' }, h(Icon, { name: 'chart', size: 22 }), h('span', null, T(props.t, 'chart.empty')))
-  }
-  const context = {
-    ...props, columns, rows, rawRows,
-    resolved: resolveFields(columns, rows, props.xField, props.yFields),
-  }
-  const resolver = CHART_VIEW_RESOLVERS[props.chartType] || STANDARD_CHART_VIEW
-  const view = resolver(context)
-  if (view.fallback) return chartFallback(context, view.fallback)
-  return h(view.component, view.props)
+  // Chart rendering (dictionary label mapping, field inference over rows, SVG
+  // tree building) is expensive. Memoize the produced element so parent
+  // re-renders that don't change the data or config — e.g. dashboard drag
+  // previews — leave the chart subtree untouched.
+  const yFieldKey = Array.isArray(props.yFields) ? props.yFields.join(' ') : ''
+  const rendered = useMemo(() => {
+    const result = applyDictionaryLabels(props.result)
+    const columns = result && Array.isArray(result.columns) ? result.columns : []
+    const rows = result && Array.isArray(result.rows) ? result.rows : []
+    const rawRows = result && Array.isArray(result.rawRows) ? result.rawRows : rows
+    if (rows.length === 0) {
+      return h('div', { className: 'ts-dataEmpty' }, h(Icon, { name: 'chart', size: 22 }), h('span', null, T(props.t, 'chart.empty')))
+    }
+    const yFields = Array.isArray(props.yFields) ? props.yFields : EMPTY_FIELDS
+    const context = {
+      ...props, yFields, columns, rows, rawRows,
+      resolved: resolveFields(columns, rows, props.xField, yFields),
+    }
+    const resolver = CHART_VIEW_RESOLVERS[props.chartType] || STANDARD_CHART_VIEW
+    const view = resolver(context)
+    if (view.fallback) return chartFallback(context, view.fallback)
+    return h(view.component, view.props)
+  }, [
+    props.result, props.chartType, props.xField, yFieldKey,
+    props.gaugeMin, props.gaugeMax, props.gaugeWarn, props.gaugeDanger, props.unit,
+    props.seriesField, props.severityField, props.messageField, props.stateField,
+    props.histogramBins, props.cockpit, props.t,
+  ])
+  return rendered
 }

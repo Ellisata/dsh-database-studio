@@ -6,6 +6,28 @@ All notable changes to dsh-database-studio are documented here, following
 [Semantic Versioning](https://semver.org/). Chinese entries come first under
 each release, followed by English entries.
 
+## [Unreleased]
+
+### 修复
+
+- **SQL 护栏与行数上限**：`applyRowLimit` 不再被名为 `limit` 的列/别名/表名或 `(SELECT …) UNION (SELECT …)` 的括号结构误导，始终为 `SELECT` / `WITH` 注入或收紧顶层 `LIMIT`；时间范围护栏的顶层 `LIMIT` 判定同步修正。`WITH` 查询补齐 `SELECT … INTO` 只读拦截，且只把语句起始位置的写关键字视为写入，`WITH x AS (SELECT update FROM …)` 等列名不再被误报。数据库 HTTP 响应改为流式读取并限制 16MB；物模型源的请求取消与 JSONata 中止统一返回 `query-cancelled`；旧看板缺少 `widgets` 时删除报表不再抛错；React StrictMode 下页面焦点/意图处理恢复可用。
+
+### 性能
+
+- **存储与查询热路径**：字典实体冻结后写时复制共享，修改报表/看板等其他实体不再克隆或重写大字典（10k 属性字典下小实体写入约从 45ms 降到 2.5ms）；`state()` 与只读查询改用无克隆视图，查询结果字典索引按对象缓存（每次结果附加标签约从 32ms 降到 1.3ms）；写操作只序列化变化实体；SQLite 连接初始化不再每次重设 WAL/synchronous。
+- **凭据读取**：reconcile 干净后跳过 pending 记录读取，`state()` 缓存连接的 `hasSecret` / 物模型源的 `hasApiKey` 标志，列表刷新不再逐个读取凭据库。
+- **客户端渲染**：图表预览按数据与配置缓存、看板组件数据子树在拖拽时保持稳定；看板拖拽测量网格与组件矩形一次并复用；物模型手动条目列表分页显示（每次 40 个并保留手动条目）；AI 推荐预览进入视口后才发起查询；窗口焦点刷新做 1 秒合并；报表列表用量统计改为按看板/组件一次聚合。
+
+### Fixed
+
+- **SQL guardrails and row limits**: `applyRowLimit` is no longer fooled by columns/aliases/tables named `limit` or `(SELECT …) UNION (SELECT …)` parenthesized unions, and the time-range guard's top-level LIMIT detection matches. `WITH` queries now block `SELECT … INTO` and only treat write keywords at statement starts as writes, so columns named `update`/etc. are not rejected. Database HTTP responses are streamed with a 16MB cap; thing-source request cancellation and JSONata aborts report `query-cancelled`; deleting a report no longer throws for legacy dashboards without a `widgets` array; page intent/focus handling works again under React StrictMode.
+
+### Performance
+
+- **Store and query hot paths**: frozen dictionary entities are shared copy-on-write, so unrelated mutation no longer clones or rewrites a large dictionary (~45ms to ~2.5ms per small-entity write with a 10k-property dictionary); `state()` and read-only queries use clone-free views, and per-result dictionary label indexes are cached per dictionary object (~32ms to ~1.3ms per result); writes serialize only changed entities; SQLite initialization no longer re-applies WAL/synchronous on every connection.
+- **Credential reads**: pending reads are skipped once reconciliation is clean, and `state()` caches `hasSecret` / `hasApiKey` flags so list refreshes no longer read the credential store per connection or source.
+- **Client rendering**: chart previews are memoized by data/config and widget data subtrees stay stable during dashboard drags; pointer drags measure grid and widget rects once; the manual dictionary model list is paged (40 at a time, manual entries kept visible); AI suggestion previews query only when scrolled near the viewport; focus refreshes are coalesced over a 1s window; report usage counts aggregate dashboards/widgets in one pass.
+
 ## [0.2.0] - 2026-12-27
 
 ### 新增

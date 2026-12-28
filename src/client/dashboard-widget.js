@@ -6,7 +6,7 @@
 
 import { RPC_ACTIONS } from '../../shared/rpc-actions.js'
 import { DASH_ROW_HEIGHT, DASH_GAP } from './constants.js'
-import { h, useState, useEffect, useRef } from './runtime.js'
+import { h, useState, useEffect, useRef, useMemo } from './runtime.js'
 import { T, cx, errorMessage } from './utils.js'
 import { callApi } from './api.js'
 import { DataView } from './charts.js'
@@ -118,6 +118,13 @@ export function DashboardWidgetCard({
 }) {
   const resizeRef = useRef(null)
   const minHeight = report && report.chartType === 'stat' ? 2 : 4
+  // Keep the widget data subtree stable across layout/drag preview renders.
+  const widgetBody = useMemo(
+    () => (report
+      ? h(WidgetData, { report, refreshNonce, refreshIntervalMs, timeRange, t, theme })
+      : null),
+    [report, refreshNonce, refreshIntervalMs, timeRange, t, theme],
+  )
 
   if (!report) {
     return h('article', {
@@ -230,8 +237,7 @@ export function DashboardWidgetCard({
       onClick: () => onRemove(widget.id),
     }, h(Icon, { name: 'trash', size: 15 })) : null,
   ),
-  h('div', { className: 'tsWidgetBody' },
-    h(WidgetData, { report, refreshNonce, refreshIntervalMs, timeRange, t, theme })),
+  h('div', { className: 'tsWidgetBody' }, widgetBody),
   editing ? h('button', {
     type: 'button',
     className: 'tsResizeHandle',

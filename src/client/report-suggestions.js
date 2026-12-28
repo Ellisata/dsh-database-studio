@@ -11,13 +11,18 @@ import { T, cx, errorMessage } from './utils.js'
 import { callApi } from './api.js'
 import { requestFrame } from './host-adapter.js'
 import { DataView } from './charts.js'
-import { Icon, Spinner } from './ui.js'
+import { Icon, Spinner, useInView } from './ui.js'
 import { chartTypeLabel } from './report-logic.js'
 import { ReportTypeGlyph } from './report-glyph.js'
 
 function SuggestionPreview({ suggestion, t }) {
   const [preview, setPreview] = useState({ loading: true, result: null, error: '' })
+  const rootRef = useRef(null)
+  const visible = useInView(rootRef)
   useEffect(() => {
+    // Only query the database for previews that are near the viewport; a long
+    // pending-suggestion list must not launch every SQL query on page open.
+    if (!visible) return undefined
     let cancelled = false
     const controller = new AbortController()
     setPreview({ loading: true, result: null, error: '' })
@@ -36,18 +41,18 @@ function SuggestionPreview({ suggestion, t }) {
       cancelled = true
       controller.abort()
     }
-  }, [suggestion.connectionId, suggestion.sql])
+  }, [visible, suggestion.connectionId, suggestion.sql])
 
-  if (preview.loading) {
-    return h('div', { className: 'tsSuggestionPreview ts-dataEmpty', role: 'status' },
+  if (!visible || preview.loading) {
+    return h('div', { ref: rootRef, className: 'tsSuggestionPreview ts-dataEmpty', role: 'status' },
       h(Spinner), h('span', null, T(t, 'reports.suggestions.previewing')))
   }
   if (preview.error) {
-    return h('div', { className: 'tsSuggestionPreview ts-dataEmpty' },
+    return h('div', { ref: rootRef, className: 'tsSuggestionPreview ts-dataEmpty' },
       h('span', { className: 'tsDangerText' },
         T(t, 'reports.suggestions.previewError', { message: preview.error })))
   }
-  return h('div', { className: 'tsSuggestionPreview' }, h(DataView, {
+  return h('div', { ref: rootRef, className: 'tsSuggestionPreview' }, h(DataView, {
     result: preview.result,
     chartType: suggestion.chartType || 'line',
     xField: suggestion.xField || '',

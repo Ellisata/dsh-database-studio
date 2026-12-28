@@ -25,7 +25,8 @@ export function chooseInitialTab(snapshot) {
 }
 
 export function StudioPage(props) {
-  const t = typeof props.t === 'function' ? props.t : (key) => en[key] || key
+  const fallbackT = useCallback((key) => en[key] || key, [])
+  const t = typeof props.t === 'function' ? props.t : fallbackT
   const [activeTab, setActiveTab] = useState('dashboards')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -39,6 +40,7 @@ export function StudioPage(props) {
   const pendingIntentRef = useRef(null)
   const intentSeqRef = useRef(0)
   const aliveRef = useRef(true)
+  const focusRefreshAtRef = useRef(0)
   const setLeaveGuard = useCallback((guard) => { leaveGuardRef.current = guard }, [])
 
   const loadInitial = useCallback(async () => {
@@ -65,7 +67,11 @@ export function StudioPage(props) {
   }, [initialized])
 
   useEffect(() => { loadInitial() }, [])
-  useEffect(() => () => { aliveRef.current = false }, [])
+  useEffect(() => {
+    // Re-arm on mount as well: StrictMode runs setup, cleanup, setup again.
+    aliveRef.current = true
+    return () => { aliveRef.current = false }
+  }, [])
 
   const refresh = useCallback(async () => {
     const snapshot = await fetchState()
@@ -79,6 +85,11 @@ export function StudioPage(props) {
     if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
     const refreshOnFocus = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      // focus and visibilitychange fire together when returning to the tab;
+      // coalesce them and rapid focus flips into one state request.
+      const now = Date.now()
+      if (now - focusRefreshAtRef.current < 1000) return
+      focusRefreshAtRef.current = now
       refresh().catch(() => {})
     }
     window.addEventListener('focus', refreshOnFocus)

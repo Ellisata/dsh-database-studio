@@ -174,7 +174,10 @@ export function DashboardsView({
       }, {}),
     }
     : undefined
-  const dirty = editing && draft !== null && JSON.stringify(draft) !== baselineRef.current
+  const dirty = useMemo(
+    () => editing && draft !== null && JSON.stringify(draft) !== baselineRef.current,
+    [editing, draft],
+  )
   const renderedWidgets = sortWidgetsByPosition(
     editing ? (draft ? draft.widgets : []) : (current ? current.widgets : []),
   )
@@ -596,40 +599,54 @@ export function DashboardsView({
     setDropActive(false)
     setError('')
   }
-  const computeGridCell = (clientX, clientY) => {
+  const measureGrid = () => {
     const grid = canvasRef.current ? canvasRef.current.querySelector('.tsDashGrid') : null
-    if (!grid) return { x: 0, y: 0 }
+    if (!grid) return null
     const rect = grid.getBoundingClientRect()
-    const columnStep = Math.max(1, (rect.width + DASH_GAP) / 12)
-    const rowStep = DASH_ROW_HEIGHT + DASH_GAP
     // The editing canvas stretches to the palette height; a drop far below the
     // existing widgets snaps to the row just after them instead of spawning a
     // widget at an arbitrary deep grid row.
     const contentRows = renderedWidgets.reduce(
       (max, widget) => Math.max(max, (Number(widget.y) || 0) + (Number(widget.h) || 0)), 0)
+    return { rect, contentRows }
+  }
+  const computeGridCell = (clientX, clientY, measured = null) => {
+    const geometry = measured || measureGrid()
+    if (!geometry) return { x: 0, y: 0 }
+    const { rect, contentRows } = geometry
+    const columnStep = Math.max(1, (rect.width + DASH_GAP) / 12)
+    const rowStep = DASH_ROW_HEIGHT + DASH_GAP
     const rawY = Math.max(0, Math.floor((clientY - rect.top) / rowStep))
     return {
       x: Math.max(0, Math.min(11, Math.floor((clientX - rect.left) / columnStep))),
       y: Math.min(rawY, contentRows),
     }
   }
-  const pointInGrid = (clientX, clientY) => {
-    const grid = canvasRef.current ? canvasRef.current.querySelector('.tsDashGrid') : null
-    if (!grid) return false
-    const rect = grid.getBoundingClientRect()
+  const pointInGrid = (clientX, clientY, measured = null) => {
+    const geometry = measured || measureGrid()
+    if (!geometry) return false
+    const rect = geometry.rect
     return clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
   }
-  const computeWidgetDropTarget = (clientX, clientY, sourceId) => {
+  const snapshotWidgetRects = () => {
     const canvas = canvasRef.current
-    if (!canvas) return null
-    const items = Array.from(canvas.querySelectorAll('[data-widget-id]'))
-    for (const item of items) {
-      const id = item.getAttribute('data-widget-id')
-      if (!id || id === sourceId) continue
-      const rect = item.getBoundingClientRect()
-      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) return id
+    if (!canvas) return []
+    return Array.from(canvas.querySelectorAll('[data-widget-id]')).map((item) => ({
+      id: item.getAttribute('data-widget-id'),
+      rect: item.getBoundingClientRect(),
+    }))
+  }
+  const widgetTargetFromRects = (rects, clientX, clientY, sourceId) => {
+    for (const item of rects) {
+      if (!item.id || item.id === sourceId) continue
+      const rect = item.rect
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) return item.id
     }
     return null
+  }
+  const computeWidgetDropTarget = (clientX, clientY, sourceId, rects = null) => {
+    const snapshot = rects || snapshotWidgetRects()
+    return widgetTargetFromRects(snapshot, clientX, clientY, sourceId)
   }
   const onCanvasDragOver = (event) => {
     if (!editing || !dragInfo || dragInfo.kind !== 'report') return
@@ -666,7 +683,7 @@ export function DashboardsView({
       && event.target.closest('button, input, textarea, select, a')) return
     pointerDragRef.current = {
       id: widgetId, pointerId: event.pointerId,
-      startX: event.clientX, startY: event.clientY, active: false,
+      startX: event.clientX, startY: event.clientY, active: false, rects: null, grid: null,
     }
     const canvas = canvasRef.current
     if (canvas && canvas.setPointerCapture) {
@@ -680,6 +697,10 @@ export function DashboardsView({
     if (!pointer.active) {
       if (Math.hypot(event.clientX - pointer.startX, event.clientY - pointer.startY) < 5) return
       pointer.active = true
+      // Layout does not change during a pointer drag, so measure the grid and
+      // widget rects once instead of forcing a rect read on each pointermove.
+      pointer.rects = snapshotWidgetRects()
+      pointer.grid = measureGrid()
       setDragInfo({ kind: 'widget', id: pointer.id })
       setDropPreview(null)
       setDropTargetId(null)
@@ -687,10 +708,10 @@ export function DashboardsView({
       setError('')
     }
     event.preventDefault()
-    const targetId = computeWidgetDropTarget(event.clientX, event.clientY, pointer.id)
+    const targetId = computeWidgetDropTarget(event.clientX, event.clientY, pointer.id, pointer.rects)
     if (targetId !== dropTargetId) setDropTargetId(targetId)
-    const nextPreview = !targetId && pointInGrid(event.clientX, event.clientY)
-      ? widgetPlacementForCell(renderedWidgets, pointer.id, computeGridCell(event.clientX, event.clientY))
+    const nextPreview = !targetId && pointInGrid(event.clientX, event.clientY, pointer.grid)
+      ? widgetPlacementForCell(renderedWidgets, pointer.id, computeGridCell(event.clientX, event.clientY, pointer.grid))
       : null
     if (!dropPreview !== !nextPreview || (dropPreview && nextPreview
       && (dropPreview.x !== nextPreview.x || dropPreview.y !== nextPreview.y
@@ -707,10 +728,10 @@ export function DashboardsView({
     releaseWidgetPointerCapture(event.pointerId)
     if (!pointer.active) return
     if (event.cancelable) event.preventDefault()
-    const targetId = cancelled ? null : computeWidgetDropTarget(event.clientX, event.clientY, pointer.id)
+    const targetId = cancelled ? null : computeWidgetDropTarget(event.clientX, event.clientY, pointer.id, pointer.rects)
     if (targetId) swapWidgets(pointer.id, targetId)
-    else if (!cancelled && pointInGrid(event.clientX, event.clientY)) {
-      moveWidgetToCell(pointer.id, computeGridCell(event.clientX, event.clientY))
+    else if (!cancelled && pointInGrid(event.clientX, event.clientY, pointer.grid)) {
+      moveWidgetToCell(pointer.id, computeGridCell(event.clientX, event.clientY, pointer.grid))
     }
     clearDrag()
   }
@@ -735,8 +756,8 @@ export function DashboardsView({
     )
     : null
 
-  const advisorReportQuery = advisorReportSearch.trim().toLowerCase()
-  const visibleAdvisorReports = advisorReportQuery === ''
+  const advisorReportQuery = advisorOpen ? advisorReportSearch.trim().toLowerCase() : ''
+  const visibleAdvisorReports = !advisorOpen || advisorReportQuery === ''
     ? reports
     : reports.filter((report) => (
       report.name.toLowerCase().includes(advisorReportQuery)
